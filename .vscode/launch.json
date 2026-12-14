@@ -7,9 +7,9 @@
         {
             "type": "chrome",
             "request": "launch",
-            "name": "Launch Chrome against localhost",
-            "url": "http://localhost:8080",
-            "webRoot": "${workspaceFolder}"
+            "name": "Open PWD System in Chrome",
+            "url": "http://localhost:5173",
+            "webRoot": "${workspaceFolder}/pwd-information-frontend"
         }
     ]
 }

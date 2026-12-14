@@ -1,11 +1,11 @@
 .add-record-page {
   width: 100%;
-  max-width: 1000px;
+  max-width: 1200px;
   margin: 0 auto;
   padding: 0;
   color: #25392c;
 }
-.app-shell .add-record-page { max-width: 1000px; }
+.app-shell .add-record-page { max-width: 1200px; }
 .add-page-heading { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 22px; }
 .app-shell .add-record-page .add-page-heading h1 { margin: 0 0 6px; font-size: 26px; line-height: 1.25; white-space: normal; }
 .add-page-heading p { margin: 0; color: #65776a; font-size: 13px; line-height: 1.6; }
@@ -23,15 +23,15 @@
   border-radius: 16px;
   box-shadow: 0 4px 20px #243b2b05;
 }
-.add-form-section { padding: 24px 28px; min-width: 0; }
+.add-form-section { padding: 18px 22px; min-width: 0; }
 .add-form-section + .add-form-section { border-top: 1px solid #e9eeea; }
 .add-section-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
 .app-shell .add-record-page .add-section-heading h2,
 .add-record-page .add-section-heading h2 { margin: 0; font-size: 16px; font-weight: 650; line-height: 1.4; color: #244b35; letter-spacing: -.2px; }
 .add-status-badge { display: inline-flex; align-items: center; gap: 6px; background: #eaf7ee; color: #087340; border: 1px solid #d6ebde; border-radius: 20px; padding: 5px 10px; font-size: 11px; font-weight: 600; white-space: nowrap; }
 .add-status-badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #16884c; }
-.add-registration-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 24px; align-items: start; }
-.add-form-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); align-items: start; gap: 20px 22px; }
+.add-registration-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 18px; align-items: start; }
+.add-form-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); align-items: start; gap: 14px 16px; }
 .add-form-grid.add-grid-two { grid-template-columns: repeat(2,minmax(0,1fr)); }
 .add-record-page .add-form-grid > label,
 .add-record-page .add-pwd-id,
@@ -79,7 +79,7 @@
 .add-specific-disabilities label { display: flex; align-items: flex-start; gap: 9px; padding: 6px 0; font-size: 13px; line-height: 1.5; cursor: pointer; }
 .add-specific-disabilities input { width: 16px; height: 16px; flex: 0 0 16px; margin: 2px 0 0; accent-color: #087f46; }
 .add-record-page .add-message { margin: 20px 28px 0; padding: 12px 14px; border: 1px solid #efcfca; border-radius: 8px; background: #fff3f1; color: #98382c; font-size: 13px; line-height: 1.5; }
-.add-record-page .add-form-actions { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0; padding: 20px 28px; border-top: 1px solid #e4ece6; background: #f8fbf9; }
+.add-record-page .add-form-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; padding: 12px 22px; border-top: 1px solid #e4ece6; background: #f8fbf9; }
 .add-form-actions > p { margin: 0; color: #687b6e; font-size: 12px; }
 .add-action-buttons { display: flex; align-items: center; gap: 12px; }
 .app-shell .add-record-page .add-form-actions button,

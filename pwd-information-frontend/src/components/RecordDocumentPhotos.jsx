@@ -17,12 +17,18 @@ export default function RecordDocumentPhotos({record,onPhotoUpdated}) {
   const [preview,setPreview] = useState(null)
   const viewButton = React.useRef(null)
   const closeButton = React.useRef(null)
+  const replaceInput = React.useRef(null)
   useEffect(() => {
     if (!preview) return
     closeButton.current?.focus()
     const onKey = event => {
       if (event.key === 'Escape') setPreview(null)
-      if (event.key === 'Tab') {event.preventDefault();closeButton.current?.focus()}
+      if (event.key === 'Tab') {
+        event.preventDefault()
+        const replace = replaceInput.current
+        if (replace && !replace.disabled && document.activeElement !== replace) replace.focus()
+        else closeButton.current?.focus()
+      }
     }
     document.addEventListener('keydown',onKey)
     return () => {document.removeEventListener('keydown',onKey);viewButton.current?.focus()}
@@ -69,14 +75,30 @@ export default function RecordDocumentPhotos({record,onPhotoUpdated}) {
     finally {setBusy('')}
   }
   const cards = [['photo','Profile Picture',UserRound],['proofOfDisability','Proof of Disability',FileText],['pwdIdPhoto','PWD ID Photo',CreditCard]]
-  return <>{error && <p className="error" role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
+  const feedback = <>{error && <p className="error" role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}</>
+  const previewImage = preview?.field === 'photo' ? record.photo : photos[preview?.field]
+  return <>{!preview && feedback}
     <div className="record-docs-grid">{cards.map(([field,label,Icon]) => {
       const image = field === 'photo' ? record.photo : photos[field]
       return <article key={field}><div className="record-doc-thumb">{image ? <img src={image} alt={label}/> : <Icon size={50}/>}</div><h4>{label}</h4>
-        {image ? <button type="button" className="secondary" onClick={event => {viewButton.current=event.currentTarget;setPreview({image,label})}}><Eye size={14}/> View</button> : <p>{loading && field !== 'photo' ? 'Loading...' : 'No photo uploaded'}</p>}
-        {isStaff && <label className="document-photo-upload"><Upload size={14}/>{busy === field ? 'Saving...' : image ? 'Replace Photo' : 'Upload Photo'}<input type="file" accept="image/png,image/jpeg,image/webp" aria-label={`${image ? 'Replace' : 'Upload'} ${label}`} disabled={Boolean(busy) || (loading && field !== 'photo')} onChange={event => upload(event,field)}/></label>}
+        {image ? <button type="button" className="secondary" onClick={event => {viewButton.current=event.currentTarget;setError('');setNotice('');setPreview({field,label})}}><Eye size={14}/> View</button> : <p>{loading && field !== 'photo' ? 'Loading...' : 'No photo uploaded'}</p>}
+        {isStaff && !image && <label className="document-photo-upload"><Upload size={14}/>{busy === field ? 'Saving...' : 'Upload Photo'}<input type="file" accept="image/png,image/jpeg,image/webp" aria-label={`Upload ${label}`} disabled={Boolean(busy) || (loading && field !== 'photo')} onChange={event => upload(event,field)}/></label>}
       </article>
     })}</div>{isStaff && <p className="record-doc-note">PNG, JPEG or WebP · Up to 400 KB per photo.</p>}
-    {preview && <div className="document-preview-backdrop" onClick={() => setPreview(null)}><section className="document-preview-dialog" role="dialog" aria-modal="true" aria-label={preview.label} onClick={event => event.stopPropagation()}><header><h2>{preview.label}</h2><button ref={closeButton} type="button" aria-label="Close preview" onClick={() => setPreview(null)}><X size={22}/></button></header><img src={preview.image} alt={preview.label}/></section></div>}
+    {preview && <div className="document-preview-backdrop" onClick={() => setPreview(null)}>
+      <section className="document-preview-dialog" role="dialog" aria-modal="true" aria-label={preview.label} onClick={event => event.stopPropagation()}>
+        <header>
+          <h2>{preview.label}</h2>
+          <div className="document-preview-actions">
+            {isStaff && <label className="document-photo-upload"><Upload size={14}/>{busy === preview.field ? 'Saving...' : 'Replace Photo'}
+              <input ref={replaceInput} type="file" accept="image/png,image/jpeg,image/webp" aria-label={`Replace ${preview.label}`} disabled={Boolean(busy)} onChange={event => upload(event,preview.field)}/>
+            </label>}
+            <button ref={closeButton} type="button" aria-label="Close preview" onClick={() => setPreview(null)}><X size={22}/></button>
+          </div>
+        </header>
+        {(error || notice) && <div className="document-preview-feedback">{feedback}</div>}
+        {previewImage && <img src={previewImage} alt={preview.label}/>}
+      </section>
+    </div>}
   </>
 }

@@ -39,6 +39,7 @@ test('recycle and restore preserve records, hide recycled records, and reserve I
       if(name==='./recordIds') return require('../recordIds');
       if(name==='./routes/documentPhotos') return () => {};
       if(name==='./archiveRetention') return {...require('../archiveRetention'), startArchiveCleanup(){}};
+      if(name==='./activityRetention') return {startActivityCleanup(){}};
       if(name==='./sms') return {createSmsHandler: () => () => {}};
       if(name==='./models/ActivityLog') return {};
       if(name==='./models/AuditChainState') return {};

@@ -30,19 +30,10 @@ Example:
 
 > Important: because this is **frontend only**, the ID counter is stored in the user's browser. For a real multi-user production system, ID generation should be enforced by the backend/database to prevent duplicate IDs across different computers.
 
-## Run in VS Code
+## Run in a browser
 
-1. Open this project folder in VS Code.
-2. Open **Terminal > New Terminal**.
-3. Install dependencies:
-
-   `npm install`
-
-4. Start the Vite development server:
-
-   `npm run dev`
-
-5. Open the shown address, usually `http://localhost:5173`.
+Follow the [local web app setup](../DEPLOYMENT.md#run-the-web-app-locally) to
+start the backend and Vite, then open http://localhost:5173 in your browser.
 
 ### Windows PowerShell execution-policy error
 

@@ -4,10 +4,10 @@ import {getSession} from '../utils/storage'
 import RecordDocumentPhotos from '../components/RecordDocumentPhotos'
 import {barangays,normalizeBarangay} from '../utils/barangays'
 import React, {useEffect, useState} from 'react'
-import {Link, useParams} from 'react-router-dom'
-import {ArrowLeft, Download, Printer, Pencil, FileText, MapPin, ExternalLink, CreditCard, UserRound, X, ZoomIn, ZoomOut} from 'lucide-react'
+import {Link, useNavigate, useParams} from 'react-router-dom'
+import {Archive, ArrowLeft, Download, Printer, Pencil, MapPin, ExternalLink, CreditCard, UserRound, X, ZoomIn, ZoomOut} from 'lucide-react'
 import {jsPDF} from 'jspdf'
-import {notifyRecordsUpdated, trackRecordView} from '../utils/recordsApi'
+import {archiveRecord, notifyRecordsUpdated, trackRecordView} from '../utils/recordsApi'
 import {disabilityTypes, specificDisabilities} from '../utils/disabilities'
 import {civilStatuses} from '../utils/civilStatuses'
 import {displayRecordAddress} from '../utils/recordAddress'
@@ -60,6 +60,7 @@ function downloadPdf(record, fullName, paperSize, includePhoto) {
 
 export default function RecordDetails() {
   const {id} = useParams()
+  const navigate = useNavigate()
   const isStaff = getSession()?.role === 'Staff'
   const [record,setRecord] = useState(null)
   const [loading,setLoading] = useState(true)
@@ -68,12 +69,13 @@ export default function RecordDetails() {
   const [form,setForm] = useState(null)
   const [saving,setSaving] = useState(false)
   const [actionError,setActionError] = useState('')
+  const [archiving,setArchiving] = useState(false)
+  const [archiveError,setArchiveError] = useState('')
   const [paperSize,setPaperSize] = useState('a4')
   const [includePhoto,setIncludePhoto] = useState(true)
   const [orientation,setOrientation] = useState('portrait')
   const [copies,setCopies] = useState(1)
   const [zoom,setZoom] = useState(1)
-  const [section,setSection] = useState('personal')
 
   function printRecord() {
     const pageStyle = document.createElement('style')
@@ -137,6 +139,20 @@ export default function RecordDetails() {
     reader.readAsDataURL(file)
   }
 
+  async function archive() {
+    if (!isStaff || archiving || !window.confirm(`Archive ${record.pwdId}? You can restore it from Archived Records.`)) return
+    setArchiving(true)
+    setArchiveError('')
+    try {
+      await archiveRecord(record.pwdId)
+      notifyRecordsUpdated()
+      navigate('/records',{replace:true})
+    } catch (err) {
+      setArchiveError(`Could not archive record: ${err.message}`)
+      setArchiving(false)
+    }
+  }
+
   useEffect(() => {
     let cancelled = false
     async function loadRecord() {
@@ -164,24 +180,27 @@ export default function RecordDetails() {
   const fullName = [record.firstName,record.middleName,record.lastName].filter(Boolean).join(' ')
   const area = [record.barangay,'Villanueva, Misamis Oriental, Philippines'].filter(Boolean).join(', ')
   return <div className="record-detail-page record-workspace">
-    <Link className="record-back" to="/records"><ArrowLeft size={18}/> Back to List</Link>
-    <h1>View PWD Record</h1>
+    <div className="record-workspace-heading">
+      <h1>View PWD Record</h1>
+      <Link className="record-back" to="/records"><ArrowLeft size={16}/> Back to List</Link>
+    </div>
     <section className="record-workspace-shell">
       <aside className="record-profile-sidebar">
         <div className="record-portrait">{record.photo ? <img src={record.photo} alt={fullName}/> : <UserRound size={90}/>}</div>
         <strong>{record.pwdId}</strong><span className={record.status === 'Active' ? 'record-status active' : 'record-status'}>{record.status || 'N/A'}</span>
-        <nav aria-label="Record sections"><button type="button" aria-pressed={section === 'personal'} onClick={() => setSection('personal')}><UserRound size={18}/> Personal Information</button><button type="button" aria-pressed={section === 'documents'} onClick={() => setSection('documents')}><FileText size={18}/> Documents</button></nav>
         {isStaff && <Link className="secondary" to={`/records/${encodeURIComponent(record.pwdId)}/edit`}><Pencil size={16}/> Edit Record</Link>}
         {isStaff && <Link className="secondary" to={`/records/${encodeURIComponent(record.pwdId)}/id`}><CreditCard size={16}/> View ID</Link>}
+        {isStaff && <button type="button" className="secondary record-archive-action" disabled={archiving} onClick={archive}><Archive size={16}/> {archiving ? 'Archiving…' : 'Archive Record'}</button>}
+        {archiveError && <p className="error" role="alert">{archiveError}</p>}
       </aside>
       <div className="record-workspace-content">
         <header className="record-name-heading"><h2>{fullName}</h2><p>PWD ID: {record.pwdId}</p></header>
-        <section className="record-personal-section" hidden={section !== 'personal'} aria-label="Personal information"><h3>Personal Information</h3><div className="record-info-grid">
+        <section className="record-personal-section" aria-label="Personal information"><h3>Personal Information</h3><div className="record-info-grid">
           <Field label="Full Name" value={fullName}/><Field label="Birthdate" value={displayDate(record.birthdate)}/><Field label="Age" value={record.age ?? 'N/A'}/><Field label="Gender" value={record.gender}/><Field label="Address" value={displayRecordAddress(record)}/><Field label="Disability Type" value={record.disabilityType}/>
           {record.disabilityType === 'Multiple Disabilities' && <Field label="Specific Disabilities" value={(record.disabilities || []).join(', ')}/>}
           <Field label="Contact Number" value={record.contact}/><Field label="Civil Status" value={record.civilStatus}/><Field label="Blood Type" value={record.bloodType}/><Field label="Emergency Contact" value={record.emergencyContactName}/><Field label="Emergency Number" value={record.emergencyContactPhone}/><Field label="Date Added" value={displayDate(record.createdAt)}/><Field label="Added by" value={record.addedBy && userDisplayName({username:record.addedBy})}/>
         </div></section>
-        <section className="record-docs-section" hidden={section !== 'documents'} aria-label="Record documents"><h3>Documents</h3><RecordDocumentPhotos key={record.pwdId} record={record} onPhotoUpdated={photo => setRecord(previous => ({...previous,photo}))}/></section>
+        <section className="record-docs-section" aria-label="Record documents"><h3>Documents</h3><RecordDocumentPhotos key={record.pwdId} record={record} onPhotoUpdated={photo => setRecord(previous => ({...previous,photo}))}/></section>
       </div>
       <aside className="record-location-panel"><h3><MapPin size={17}/> Location</h3><iframe title={`Area map: ${area}`} loading="lazy" referrerPolicy="no-referrer" src={`https://maps.google.com/maps?q=${encodeURIComponent(area)}&z=13&output=embed`}/><h4>Recorded Address</h4><p>{displayRecordAddress(record) || 'Not provided'}</p><small>Barangay / municipal area only. Exact home location is not recorded.</small><a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(area)}`} target="_blank" rel="noreferrer">Open map <ExternalLink size={14}/></a></aside>
     </section>

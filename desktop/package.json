@@ -1,0 +1,33 @@
+{
+  "name": "pwd-office-desktop",
+  "productName": "PWD Information System",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Windows client for the PWD office registry",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --x64"
+  },
+  "build": {
+    "appId": "ph.pwd.office.registry",
+    "files": [
+      "main.cjs",
+      "settings.cjs",
+      "settings.html",
+      "settings.js",
+      "settings.css"
+    ],
+    "win": {
+      "signExecutable": false,
+      "artifactName": "PWD-Information-System-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "createDesktopShortcut": true
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  }
+}

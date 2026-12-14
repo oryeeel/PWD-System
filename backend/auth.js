@@ -15,6 +15,8 @@ const {
 
 const IDLE_SESSION_TIMEOUT_MS = 15*60*1000;
 const MAX_SESSION_LIFETIME_MS = 8*60*60*1000;
+const TRUSTED_DEVICE_LIFETIME_MS = 365*24*60*60*1000;
+const TRUSTED_DEVICE_COOKIE = 'pwd.admin-device';
 
 const userSchema = new mongoose.Schema({
   username:{type:String,required:true,unique:true},
@@ -104,7 +106,25 @@ function installAuth(app,env=process.env,dependencies={}) {
     });
   }
 
-  function establishSession(req,user,res,next) {
+  function deviceSignature(user,expiresAt,nonce) {
+    return passwordResetDigest(env.SESSION_SECRET,JSON.stringify([
+      'admin-device',String(user._id),user.sessionVersion ?? 0,user.email || '',expiresAt,nonce,
+    ]));
+  }
+
+  function isTrustedDevice(req,user) {
+    const cookie = (req.headers.cookie || '').split(';').map(value => value.trim())
+      .find(value => value.startsWith(`${TRUSTED_DEVICE_COOKIE}=`));
+    const token = cookie?.slice(TRUSTED_DEVICE_COOKIE.length + 1) || '';
+    const match = /^(\d{13})\.([\w-]{43})\.([a-f0-9]{64})$/.exec(token);
+    if (!match) return false;
+    const [,expiresAt,nonce,signature] = match;
+    return Number(expiresAt) > now().getTime() && crypto.timingSafeEqual(
+      Buffer.from(signature),Buffer.from(deviceSignature(user,expiresAt,nonce)),
+    );
+  }
+
+  function establishSession(req,user,res,next,rememberDevice=false) {
     req.session.regenerate(err => {
       if (err) return next(err);
       const timestamp = now().getTime();
@@ -114,7 +134,18 @@ function installAuth(app,env=process.env,dependencies={}) {
       req.session.authenticatedAt = timestamp;
       req.session.lastActivityAt = timestamp;
       req.session.cookie.maxAge = IDLE_SESSION_TIMEOUT_MS;
-      req.session.save(err => err ? next(err) : res.json(publicUser(user)));
+      req.session.save(err => {
+        if (err) return next(err);
+        if (rememberDevice) {
+          const expiresAt = String(timestamp + TRUSTED_DEVICE_LIFETIME_MS);
+          const nonce = crypto.randomBytes(32).toString('base64url');
+          res.cookie(TRUSTED_DEVICE_COOKIE,`${expiresAt}.${nonce}.${deviceSignature(user,expiresAt,nonce)}`,{
+            httpOnly:true,secure:env.NODE_ENV === 'production',sameSite,
+            path:'/api/auth/login',maxAge:TRUSTED_DEVICE_LIFETIME_MS,
+          });
+        }
+        res.json(publicUser(user));
+      });
     });
   }
 
@@ -144,6 +175,7 @@ function installAuth(app,env=process.env,dependencies={}) {
       const user = await Users.findOne({username,status:'Active'}).select('+passwordHash');
       if (!user || user.role !== role || !await bcrypt.compare(password,user.passwordHash)) return res.status(401).json({message:'Invalid username, password, or role.'});
       if (user.role === 'Admin') {
+        if (isTrustedDevice(req,user)) return establishSession(req,user,res,next);
         if (!emailConfigured || !normalizeEmail(user.email)) {
           return res.status(503).json({message:'Admin sign-in verification is unavailable. Contact the system administrator.'});
         }
@@ -195,7 +227,7 @@ function installAuth(app,env=process.env,dependencies={}) {
       if (!user || user.role !== 'Admin' || (user.sessionVersion ?? 0) !== pending.sessionVersion) {
         return destroySession(req,res,401,'Sign-in could not be completed. Please try again.',next);
       }
-      establishSession(req,user,res,next);
+      establishSession(req,user,res,next,true);
     } catch(err) {next(err);}
   });
   app.post('/api/auth/login/resend-mfa',mfaResendLimit,async(req,res,next) => {

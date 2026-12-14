@@ -1,4 +1,5 @@
 const crypto = require('node:crypto');
+const {findRetentionBoundary,activityPurgeFilter,isRetainedActivity} = require('./activityRetention');
 
 const STATE_ID = 'activity-logs';
 const VERSION = 1;
@@ -145,6 +146,12 @@ async function verifyAuditChain(ActivityLog,AuditChainState,key) {
 
   const legacyEntries = await ActivityLog.collection.find({chainSequence:{$exists:false}})
     .sort({createdAt:1,_id:1}).toArray();
+  const chainedEntries = await ActivityLog.collection.find({chainSequence:{$exists:true}})
+    .sort({chainSequence:1}).toArray();
+  return verifyEntries(key,state,legacyEntries,chainedEntries);
+}
+
+function verifyEntries(key,state,legacyEntries,chainedEntries) {
   const digest = baselineDigest(key,legacyEntries);
   const signature = baselineSignature(key,state.baselineCount,state.baselineHash,new Date(state.createdAt));
   if (legacyEntries.length !== state.baselineCount || !sameDigest(digest,state.baselineHash) ||
@@ -152,8 +159,6 @@ async function verifyAuditChain(ActivityLog,AuditChainState,key) {
     return {valid:false,reason:'baseline_mismatch',legacyEntries:legacyEntries.length};
   }
 
-  const chainedEntries = await ActivityLog.collection.find({chainSequence:{$exists:true}})
-    .sort({chainSequence:1}).toArray();
   let previousHash = baselineAnchor(key,state.baselineCount,state.baselineHash,state.baselineSignature);
   let expectedSequence = 1;
   for (const entry of chainedEntries) {
@@ -170,4 +175,45 @@ async function verifyAuditChain(ActivityLog,AuditChainState,key) {
   return {valid:true,legacyEntries:legacyEntries.length,chainedEntries:chainedEntries.length,latestSequence:state.sequence};
 }
 
-module.exports = {initializeAuditChain,appendAuditEntry,verifyAuditChain,baselineDigest,entryDigest};
+async function pruneAuditChain(ActivityLog,AuditChainState,key,cutoff) {
+  if (!await ActivityLog.exists({createdAt:{$lt:cutoff}}) && !await findRetentionBoundary(ActivityLog)) return;
+  assertKey(key);
+  const session = await ActivityLog.db.startSession();
+  try {
+    await session.withTransaction(async () => {
+      const boundary = await findRetentionBoundary(ActivityLog,session);
+      const state = await AuditChainState.findById(STATE_ID).session(session).lean();
+      if (!state || state.version !== VERSION) throw new Error('Activity log integrity has not been initialized.');
+      const legacy = await ActivityLog.collection.find({chainSequence:{$exists:false}},{session})
+        .sort({createdAt:1,_id:1}).toArray();
+      const chained = await ActivityLog.collection.find({chainSequence:{$exists:true}},{session})
+        .sort({chainSequence:1}).toArray();
+      if (!verifyEntries(key,state,legacy,chained).valid) throw new Error('Activity log integrity verification failed.');
+
+      // Re-anchor the retained entries only after validating the original history.
+      const retainedLegacy = legacy.filter(entry => isRetainedActivity(entry,cutoff,boundary));
+      const retainedChain = chained.filter(entry => isRetainedActivity(entry,cutoff,boundary));
+      if (retainedLegacy.length === legacy.length && retainedChain.length === chained.length) return;
+      const baselineCount = retainedLegacy.length;
+      const baselineHash = baselineDigest(key,retainedLegacy);
+      const signature = baselineSignature(key,baselineCount,baselineHash,new Date(state.createdAt));
+      let lastHash = baselineAnchor(key,baselineCount,baselineHash,signature);
+      const changes = retainedChain.map((entry,index) => {
+        const chainSequence = index + 1;
+        const previousHash = lastHash;
+        lastHash = entryDigest(key,chainSequence,previousHash,entry);
+        return {updateOne:{filter:{_id:entry._id},update:{$set:{chainSequence,previousHash,entryHash:lastHash}}}};
+      });
+      await AuditChainState.updateOne({_id:STATE_ID},{$set:{
+        baselineCount,baselineHash,baselineSignature:signature,
+        sequence:retainedChain.length,lastHash,updatedAt:new Date(),
+      }},{session});
+      await ActivityLog.deleteMany(activityPurgeFilter(cutoff,boundary),{session});
+      if (changes.length) await ActivityLog.collection.bulkWrite(changes,{session});
+    });
+  } finally {
+    await session.endSession();
+  }
+}
+
+module.exports = {initializeAuditChain,appendAuditEntry,verifyAuditChain,baselineDigest,entryDigest,pruneAuditChain};

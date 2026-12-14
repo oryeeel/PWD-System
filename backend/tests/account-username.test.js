@@ -64,12 +64,12 @@ async function setup(t) {
     const response = await request('/api/auth/login',{method:'POST',body:{username,password:suppliedPassword,role}});
     const result = await response.clone().json().catch(()=>({}));
     if (!result.mfaRequired) return response;
-    const cookie = response.headers.get('set-cookie').split(';')[0];
+    const cookie = response.headers.getSetCookie().find(cookie=>cookie.startsWith('pwd.sid=')).split(';')[0];
     return request('/api/auth/login/verify-mfa',{method:'POST',cookie,body:{code:adminCodes[adminCodes.length-1].code}});
   }
   async function adminCookie() {
     const response = await login(admin.username);assert.equal(response.status,200);
-    return response.headers.get('set-cookie').split(';')[0];
+    return response.headers.getSetCookie().find(cookie=>cookie.startsWith('pwd.sid=')).split(';')[0];
   }
   return {admin,staff,users,calls,request,login,adminCookie};
 }
@@ -99,7 +99,7 @@ test('administrator can create an email username and sign in using normalized ca
   assert.ok(!('passwordHash' in user));
   const signedIn = await fixture.login('  PWD.REGISTRY.ADMIN@EXAMPLE.COM  ');
   assert.equal(signedIn.status,200);assert.equal((await signedIn.json()).id,user.id);
-  const signedInCookie = signedIn.headers.get('set-cookie').split(';')[0];
+  const signedInCookie = signedIn.headers.getSetCookie().find(cookie=>cookie.startsWith('pwd.sid=')).split(';')[0];
   const me = await fixture.request('/api/auth/me',{cookie:signedInCookie});
   assert.equal(me.status,200);assert.equal((await me.json()).username,account.username);
 });

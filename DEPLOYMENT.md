@@ -1,7 +1,33 @@
 # Deployment and security notes
 
-The system is local-only; nothing has been published. The Vercel and Render
-instructions below are optional planning references, not an active deployment.
+The PWD Information System runs in a browser. This repository includes a local
+development setup and deployment references.
+
+## Run the web app locally
+
+From the repository root, install dependencies with
+`npm --prefix backend ci` and `npm --prefix pwd-information-frontend ci`.
+Configure `backend/.env` using `backend/.env.example`. The backend needs a
+reachable MongoDB database for records and activity logs.
+
+Start the following commands in separate terminals:
+
+```sh
+npm --prefix backend start
+npm --prefix pwd-information-frontend run dev
+```
+
+Open [http://localhost:5173](http://localhost:5173) in your browser. In VS Code,
+select **Open PWD System in Chrome** to open the same address. Vite forwards
+`/api` requests to the backend on port 8081.
+
+## Serve the web app on the office network
+
+Build the frontend with `VITE_SERVER_AUTH=true` and leave `VITE_API_URL`
+empty. Configure the backend with `NODE_ENV=production`, its MongoDB URI and
+authentication secrets, and an `APP_ORIGIN` that matches the office HTTPS URL.
+Run the backend behind the office HTTPS reverse proxy. It serves the built
+frontend and API from the same origin. Staff open that HTTPS URL in a browser.
 
 ## Optional Vercel deployment reference
 
@@ -67,9 +93,10 @@ create staff accounts through that administrator's Users Management page.
 
 For a maintainer-assisted local setup, `backend/scripts/setupAdminWeb.js` provides
 a temporary form bound only to `127.0.0.1`. It requires shared authentication to
-already be configured. Place the desired `fullname`, `username`, and `email` in
-`backend/node_modules/.cache/admin-setup/profile.json`, run the script, and open the
-generated `Create Official Admin.url` shortcut in that same directory. The shortcut
+already be configured. Run the script and open the generated
+`Create Official Admin.url` shortcut in `backend/node_modules/.cache/admin-setup/`.
+Enter the administrator details in the form, or prefill the `fullname`,
+`username`, and `email` with an optional `profile.json` in that directory. The shortcut
 contains a private setup token: keep it on the setup computer and do not share or
 commit it. The user enters their password directly in the form. One successful
 creation consumes the token, removes the shortcut, and closes the helper; unused

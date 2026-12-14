@@ -202,8 +202,6 @@ export default function Users() {
         <button type="button" className="primary" disabled={busy} onClick={startAdd}>Create account</button>
       </div>
     </div>
-    <p className="users-guidance">Choose Admin or Staff when creating an account. Each account needs its own email address.</p>
-    {!serverAuthEnabled && <p className="users-demo-note">Demo accounts are saved only in this browser.</p>}
     <div className="table-wrap"><table><thead><tr><th>Username</th><th>Full Name</th><th>Email</th><th>Role</th><th>Status</th><th>Action</th></tr></thead>
       <tbody>{sortedUsers.map(user => <tr key={user.id}>
         <td>{user.username}</td><td>{user.fullname}</td><td className="users-email">{user.email || <span className="users-no-email">Not added</span>}</td><td>{user.role}</td>
@@ -231,18 +229,22 @@ export default function Users() {
       </div>}
     </form></div>}
 
-    {open && <div className="modal-backdrop"><form ref={userDialog} className="modal users-dialog" role="dialog" aria-modal="true" aria-labelledby="user-dialog-title" aria-describedby="user-dialog-description" aria-busy={busy} onSubmit={add} onKeyDown={event => handleDialogKeyDown(event,userDialog,closeUser)}>
+    {open && <div className="modal-backdrop users-account-backdrop"><form ref={userDialog} className="modal users-dialog users-account-dialog" role="dialog" aria-modal="true" aria-labelledby="user-dialog-title" aria-describedby="user-dialog-description" aria-busy={busy} onSubmit={add} onKeyDown={event => handleDialogKeyDown(event,userDialog,closeUser)}>
       <div className="modal-head"><h3 id="user-dialog-title">{editing ? 'Edit User' : `Create ${form.role} Account`}</h3><button type="button" disabled={busy} aria-label="Close account form" onClick={closeUser}>&times;</button></div>
       <p id="user-dialog-description">{editing ? 'Keep the account details and email address up to date.' : 'Enter the account owner\'s details and choose a password.'}</p>
       <div className="stack">
         {error && <p className="error" role="alert">{error}</p>}
         <label htmlFor="user-fullname">Full name<input id="user-fullname" name="fullname" autoComplete="name" maxLength={150} value={form.fullname} disabled={busy} onChange={event => setForm({...form,fullname:event.target.value})} required/></label>
-        <label htmlFor="user-email">Email address<input id="user-email" name="email" type="email" inputMode="email" autoComplete="email" maxLength={254} value={form.email} disabled={busy} onChange={event => setForm({...form,email:event.target.value})} onBlur={() => setForm(previous => ({...previous,email:normalizeEmail(previous.email) || previous.email}))} aria-describedby="user-email-hint" required={!editing}/></label>
-        <small id="user-email-hint">Use an email address that belongs to this account owner. Each email can be used for one account.</small>
-        <label htmlFor="user-username">Username<input id="user-username" name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={254} value={form.username} disabled={busy} onChange={event => setForm({...form,username:event.target.value})} onBlur={() => setForm(previous => ({...previous,username:normalizeUsername(previous.username) || previous.username}))} aria-describedby="user-username-hint" required/></label>
-        <small id="user-username-hint">Use an email address, or 3-50 letters, numbers, dots, underscores, or hyphens. Sign in using this username.</small>
+        <div className="users-account-field">
+          <label htmlFor="user-email">Email address<input id="user-email" name="email" type="email" inputMode="email" autoComplete="email" maxLength={254} value={form.email} disabled={busy} onChange={event => setForm({...form,email:event.target.value})} onBlur={() => setForm(previous => ({...previous,email:normalizeEmail(previous.email) || previous.email}))} aria-describedby="user-email-hint" required={!editing}/></label>
+          <small id="user-email-hint">Use the account owner's email. Each account needs a unique address.</small>
+        </div>
+        <div className="users-account-field">
+          <label htmlFor="user-username">Username<input id="user-username" name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={254} value={form.username} disabled={busy} onChange={event => setForm({...form,username:event.target.value})} onBlur={() => setForm(previous => ({...previous,username:normalizeUsername(previous.username) || previous.username}))} aria-describedby="user-username-hint" required/></label>
+          <small id="user-username-hint">Use an email address or 3-50 letters, numbers, dots, underscores, or hyphens.</small>
+        </div>
         <label htmlFor="user-role">Role<select id="user-role" name="role" disabled={busy || editing} value={form.role} onChange={event => setForm({...form,role:event.target.value})}><option>Admin</option><option>Staff</option></select></label>
-        {canEditPassword ? <><label htmlFor="user-password">{editing ? 'New password (leave blank to keep current)' : 'Password'}
+        {canEditPassword ? <><div className="users-account-field"><label htmlFor="user-password">{editing ? 'New password (leave blank to keep current)' : 'Password'}
           <span className="users-password-row">
             <input id="user-password" name="password" type={showPassword ? 'text' : 'password'} autoComplete="new-password" value={form.password} disabled={busy} onChange={event => setForm({...form,password:event.target.value})} aria-describedby="user-password-hint" required={!editing}/>
             <button type="button" className="secondary" disabled={busy} aria-controls="user-password user-password-confirmation" aria-label={showPassword ? 'Hide passwords' : 'Show passwords'} aria-pressed={showPassword} onClick={() => setShowPassword(value => !value)}>{showPassword ? 'Hide' : 'Show'}</button>
@@ -251,6 +253,7 @@ export default function Users() {
         <small id="user-password-hint" className={passwordFeedback ? 'users-password-warning' : passwordValid ? 'users-password-valid' : ''} aria-live="polite">
           {passwordFeedback || (passwordValid ? 'Password meets all requirements.' : PASSWORD_REQUIREMENTS)}
         </small>
+        </div>
         <label htmlFor="user-password-confirmation">{editing ? 'Confirm new password' : 'Confirm password'}<input id="user-password-confirmation" name="confirmation" type={showPassword ? 'text' : 'password'} autoComplete="new-password" value={form.confirmation} disabled={busy} onChange={event => setForm({...form,confirmation:event.target.value})} required={!editing || Boolean(form.password)}/></label></> : <p className="users-guidance">To reset this staff member's password, close this form and choose <strong>Reset Password</strong> after verifying their identity.</p>}
       </div>
       <div className="form-actions"><button type="button" className="secondary" disabled={busy} onClick={closeUser}>Cancel</button><button className="primary" disabled={busy}>{busy ? 'Saving...' : editing ? 'Save Changes' : `Create ${form.role}`}</button></div>

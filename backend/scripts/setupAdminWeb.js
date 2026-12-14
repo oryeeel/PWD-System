@@ -9,10 +9,32 @@ const {User} = require('../auth');
 require('dotenv').config({path:path.resolve(__dirname,'../.env'),quiet:true});
 
 async function main() {
-  if (!process.env.MONGODB_URI || process.env.SERVER_AUTH !== 'true') throw new Error('Enable shared account sign-in before starting administrator setup.');
+  if (process.env.SERVER_AUTH !== 'true' || !process.env.MONGODB_URI) {
+    console.error('Private admin setup requires SERVER_AUTH=true and MONGODB_URI in backend/.env.');
+    process.exitCode = 1;
+    return;
+  }
+  const loginUrl = `${process.env.APP_ORIGIN}/login`;
+  if (!/^http:\/\/localhost:\d+\/login$/.test(loginUrl)) {
+    console.error('Set APP_ORIGIN in backend/.env to the local web app origin, for example http://localhost:5173.');
+    process.exitCode = 1;
+    return;
+  }
   const directory = path.resolve(__dirname,'../node_modules/.cache/admin-setup');
   fs.mkdirSync(directory,{recursive:true});
-  const config = JSON.parse(fs.readFileSync(path.join(directory,'profile.json'),'utf8'));
+  let prefill = {};
+  try {
+    const config = JSON.parse(fs.readFileSync(path.join(directory,'profile.json'),'utf8'));
+    for (const field of ['fullname','username','email']) {
+      if (typeof config?.[field] === 'string') prefill[field] = config[field];
+    }
+  } catch (error) {
+    if (error.code !== 'ENOENT') {
+      console.error('Could not read the optional admin setup profile. Check profile.json or remove it to use a blank form.');
+      process.exitCode = 1;
+      return;
+    }
+  }
   const token = crypto.randomBytes(32).toString('hex');
   const expiresAt = Date.now()+30*60*1000;
   const accountId = new mongoose.Types.ObjectId();
@@ -22,7 +44,7 @@ async function main() {
   dns.setServers(['8.8.8.8','8.8.4.4']);
   await mongoose.connect(process.env.MONGODB_URI);
   await User.init();
-  const server = createAdminSetup({token,expiresAt,prefill:config,loginUrl:process.env.APP_ORIGIN+'/login',
+  const server = createAdminSetup({token,expiresAt,prefill,loginUrl,
     createAdmin:async ({password,...account}) => {
       const passwordHash = await bcrypt.hash(password,12);
       try {return await User.create({_id:accountId,...account,passwordHash});}

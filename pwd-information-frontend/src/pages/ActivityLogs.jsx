@@ -79,7 +79,7 @@ export default function ActivityLogs() {
   }
 
   return <div className="activity-logs-page">
-    <div className="page-title"><div><h1>Activity Logs</h1><p>Review staff activity and administrator password resets.</p></div>
+    <div className="page-title"><div><h1>Activity Logs</h1></div>
       {serverAuthEnabled && <button type="button" className="secondary" disabled={integrityBusy} onClick={verifyIntegrity}>{integrityBusy?'Verifying...':'Verify log integrity'}</button>}
     </div>
     <section className="panel">

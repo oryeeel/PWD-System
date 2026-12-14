@@ -1,10 +1,10 @@
 import {barangays,normalizeBarangay} from '../utils/barangays'
 import React, {useEffect, useMemo, useRef, useState} from 'react'
-import {Eye, Pencil, Archive, Printer, Search, RotateCcw, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, UserRound, X, Upload} from 'lucide-react'
-import {Link, useSearchParams} from 'react-router-dom'
+import {Archive, Search, RotateCcw, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, UserRound, X, Upload} from 'lucide-react'
+import {Link, useNavigate, useSearchParams} from 'react-router-dom'
 import ArchivedRecords from '../components/ArchivedRecords'
 import {getSession} from '../utils/storage'
-import {archiveRecord, updateRecordPhoto, useRecords, notifyRecordsUpdated} from '../utils/recordsApi'
+import {updateRecordPhoto, useRecords, notifyRecordsUpdated} from '../utils/recordsApi'
 import {comparePwdIds} from '../utils/pwdIdSort'
 
 
@@ -24,10 +24,10 @@ function matchesAge(age, range) {
 
 export default function Records() {
   const [searchParams] = useSearchParams()
+  const navigate = useNavigate()
   const archived = searchParams.get('view') === 'archived'
   const isStaff = getSession()?.role === 'Staff'
   const {records,error,refresh} = useRecords()
-  const [searchInput,setSearchInput] = useState('')
   const [query,setQuery] = useState('')
   const [age,setAge] = useState('')
   const [type,setType] = useState('')
@@ -35,7 +35,7 @@ export default function Records() {
   const [gender,setGender] = useState('')
   const [status,setStatus] = useState('')
   const [page,setPage] = useState(1)
-  const [pageSize,setPageSize] = useState(50)
+  const [pageSize,setPageSize] = useState(5)
   const [jumpPage,setJumpPage] = useState('')
   const [photoSaving,setPhotoSaving] = useState('')
   const [photoError,setPhotoError] = useState('')
@@ -59,14 +59,7 @@ export default function Records() {
   const hasFilters = Boolean(query || age || type || barangay || gender || status)
 
   function clearFilters() {
-    setSearchInput(''); setQuery(''); setAge(''); setType(''); setBarangay(''); setGender(''); setStatus(''); setPage(1)
-  }
-
-  async function archive(id) {
-    if (!isStaff) return
-    if (!window.confirm(`Archive ${id}? You can restore it later.`)) return
-    try { await archiveRecord(id); notifyRecordsUpdated(); await refresh() }
-    catch (err) { window.alert(`Failed to archive record: ${err.message}`) }
+    setQuery(''); setAge(''); setType(''); setBarangay(''); setGender(''); setStatus(''); setPage(1)
   }
 
   async function choosePhoto(event, record) {
@@ -103,10 +96,9 @@ export default function Records() {
     {archived ? <ArchivedRecords/> : <section className="records-panel">
       {error && <div className="empty">Could not load records: {error}</div>}
       {photoError && <div className="records-photo-error" role="alert">{photoError}</div>}
-      <form className="records-search" onSubmit={event => {event.preventDefault();setQuery(searchInput)}}>
-        <div className="records-search-input"><Search size={17}/><input aria-label="Search records" placeholder="Search name, ID or keyword..." value={searchInput} onChange={event => setSearchInput(event.target.value)}/></div>
-        <button type="submit">Search</button>
-      </form>
+      <div className="records-search" role="search">
+        <div className="records-search-input"><Search size={17} aria-hidden="true"/><input type="search" aria-label="Search records" placeholder="Search name, ID or keyword..." value={query} onChange={event => setQuery(event.target.value)}/></div>
+      </div>
 
       <div className="records-filters">
         <label>Age<select value={age} onChange={event => setAge(event.target.value)}><option value="">All ages</option>{ageOptions.map(([value,label]) => <option value={value} key={value}>{label}</option>)}</select></label>
@@ -114,19 +106,32 @@ export default function Records() {
         <label>Disability Type<select value={type} onChange={event => setType(event.target.value)}><option value="">All disability types</option>{types.map(value => <option key={value}>{value}</option>)}</select></label>
         <label>Gender<select value={gender} onChange={event => setGender(event.target.value)}><option value="">All genders</option><option value="Male">Male</option><option value="Female">Female</option></select></label>
         <label>Status<select value={status} onChange={event => setStatus(event.target.value)}><option value="">All statuses</option><option value="Active">Active</option><option value="Inactive">Inactive</option></select></label>
-        <button type="button" className="records-clear clear-filters-button" data-active={Boolean(age || type || barangay || gender || status)} disabled={!hasFilters && !searchInput} onClick={clearFilters}><RotateCcw size={15}/> Clear Filters</button>
+        <button type="button" className="records-clear clear-filters-button" data-active={hasFilters} disabled={!hasFilters} onClick={clearFilters}><RotateCcw size={15}/> Clear Filters</button>
       </div>
 
-      <div className="records-table-scroll"><table className={`records-table records-table-balanced ${isStaff ? 'records-table-staff' : 'records-table-admin'}`}><colgroup><col className="records-col-number"/><col className="records-col-id"/><col className="records-col-name"/><col className="records-col-age"/><col className="records-col-gender"/><col className="records-col-disability"/><col className="records-col-barangay"/><col className="records-col-actions"/></colgroup><thead><tr><th scope="col">No.</th><th scope="col" className="records-id-number">ID Number</th><th scope="col" className="records-name-heading"><span>Full Name</span></th><th>Age</th><th>Gender</th><th>Disability Type</th><th>Barangay</th><th className="records-actions-heading">{getSession()?.role === 'Admin' ? 'Action' : 'Actions'}</th></tr></thead><tbody>
-        {visible.map((record,index) => <tr key={record.pwdId}>
-          <td>{start + index + 1}</td><td className="records-id-number">{record.pwdId}</td><td className="records-name-cell"><div className="record-name-with-photo"><span className="record-photo-picker"><button type="button" className="record-list-photo" title="View photo" aria-label={`View photo of ${record.firstName} ${record.lastName}`} onClick={() => {setPreviewRecord(record);setPhotoError('');photoDialog.current.showModal()}}>{record.photo ? <img src={record.photo} alt=""/> : <UserRound size={21} aria-hidden="true"/>}</button></span><span>{record.firstName} {record.middleName} {record.lastName}{photoSaving === record.pwdId && <small className="record-photo-saving">Saving photo...</small>}</span></div></td><td>{record.age}</td><td>{record.gender}</td><td>{record.disabilityType}{record.disabilityType === 'Multiple Disabilities' && <small className="record-specific-disabilities">{(record.disabilities || []).join(', ') || 'Details not recorded'}</small>}</td><td>{record.barangay}</td>
-          <td><div className="record-actions"><Link className="view" title="View record" aria-label={`View ${record.pwdId}`} to={`/records/${encodeURIComponent(record.pwdId)}`}><Eye size={17}/></Link>{isStaff && <><Link className="edit" title="Edit record" aria-label={`Edit ${record.pwdId}`} to={`/records/${encodeURIComponent(record.pwdId)}/edit`}><Pencil size={16}/></Link><Link className="card" title="Print ID" aria-label={`Print ID for ${record.pwdId}`} to={`/records/${encodeURIComponent(record.pwdId)}/id`}><Printer size={17}/></Link></>}{isStaff && <button className="archive" title="Archive record" aria-label={`Archive ${record.pwdId}`} onClick={() => archive(record.pwdId)}><Archive size={16}/></button>}</div></td>
-        </tr>)}
+      <div className="records-table-scroll"><table className="records-table records-table-balanced">
+        <colgroup><col className="records-col-number"/><col className="records-col-id"/><col className="records-col-name"/><col className="records-col-age"/><col className="records-col-gender"/><col className="records-col-disability"/><col className="records-col-barangay"/></colgroup>
+        <thead><tr><th scope="col">No.</th><th scope="col" className="records-id-number">ID Number</th><th scope="col" className="records-name-heading"><span>Full Name</span></th><th scope="col">Age</th><th scope="col">Gender</th><th scope="col">Disability Type</th><th scope="col">Barangay</th></tr></thead>
+        <tbody>
+        {visible.map((record,index) => {
+          const detailsPath = `/records/${encodeURIComponent(record.pwdId)}`
+          return <tr key={record.pwdId} className="records-clickable-row" onClick={event => {
+            if (!event.target.closest('a, button')) navigate(detailsPath)
+          }}>
+            <td>{start + index + 1}</td>
+            <td className="records-id-number">{record.pwdId}</td>
+            <td className="records-name-cell"><div className="record-name-with-photo">
+              <span className="record-photo-picker"><button type="button" className="record-list-photo" title="View photo" aria-label={`View photo of ${record.firstName} ${record.lastName}`} onClick={() => {setPreviewRecord(record);setPhotoError('');photoDialog.current.showModal()}}>{record.photo ? <img src={record.photo} alt=""/> : <UserRound size={21} aria-hidden="true"/>}</button></span>
+              <div><Link className="record-name-link" to={detailsPath}>{[record.firstName,record.middleName,record.lastName].filter(Boolean).join(' ') || record.pwdId}</Link>{photoSaving === record.pwdId && <small className="record-photo-saving">Saving photo...</small>}</div>
+            </div></td>
+            <td>{record.age}</td><td>{record.gender}</td><td>{record.disabilityType}{record.disabilityType === 'Multiple Disabilities' && <small className="record-specific-disabilities">{(record.disabilities || []).join(', ') || 'Details not recorded'}</small>}</td><td>{record.barangay}</td>
+          </tr>
+        })}
       </tbody></table>{!visible.length && <div className="empty">No records found.</div>}</div>
 
       <div className="records-footer records-pagination">
         <strong aria-live="polite">{filtered.length ? `${(start+1).toLocaleString()}–${(start+visible.length).toLocaleString()} of ${filtered.length.toLocaleString()} records` : '0 records'} {hasFilters && <span>(filtered)</span>}</strong>
-        <label>Rows per page <select aria-label="Rows per page" value={pageSize} onChange={event => {setPageSize(Number(event.target.value));setPage(1)}}>{[20,50,100].map(size => <option key={size} value={size}>{size}</option>)}</select></label>
+        <label>Rows per page <select aria-label="Rows per page" value={pageSize} onChange={event => {setPageSize(Number(event.target.value));setPage(1)}}>{[5,10,20].map(size => <option key={size} value={size}>{size}</option>)}</select></label>
         <nav aria-label="PWD record pages">
           <button type="button" className="secondary" aria-label="First page" title="First page" disabled={currentPage === 1} onClick={() => setPage(1)}><ChevronsLeft size={18}/></button>
           <button type="button" className="secondary" aria-label="Previous page" title="Previous page" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}><ChevronLeft size={18}/></button>

@@ -23,7 +23,7 @@ function matchesAge(age, range) {
 }
 
 export default function Records() {
-  const [searchParams] = useSearchParams()
+  const [searchParams,setSearchParams] = useSearchParams()
   const navigate = useNavigate()
   const archived = searchParams.get('view') === 'archived'
   const isStaff = getSession()?.role === 'Staff'
@@ -32,8 +32,17 @@ export default function Records() {
   const [age,setAge] = useState('')
   const [type,setType] = useState('')
   const [barangay,setBarangay] = useState('')
-  const [gender,setGender] = useState('')
-  const [status,setStatus] = useState('')
+  const gender = ['Male','Female'].find(value => value === searchParams.get('gender')) || ''
+  const status = ['Active','Inactive'].find(value => value === searchParams.get('status')) || ''
+
+  function updateFilters(changes) {
+    const next = new URLSearchParams(searchParams)
+    for (const [key,value] of Object.entries(changes)) {
+      if (value) next.set(key,value)
+      else next.delete(key)
+    }
+    setSearchParams(next,{replace:true})
+  }
   const [page,setPage] = useState(1)
   const [pageSize,setPageSize] = useState(5)
   const [jumpPage,setJumpPage] = useState('')
@@ -59,7 +68,7 @@ export default function Records() {
   const hasFilters = Boolean(query || age || type || barangay || gender || status)
 
   function clearFilters() {
-    setQuery(''); setAge(''); setType(''); setBarangay(''); setGender(''); setStatus(''); setPage(1)
+    setQuery(''); setAge(''); setType(''); setBarangay(''); updateFilters({gender:'',status:''}); setPage(1)
   }
 
   async function choosePhoto(event, record) {
@@ -104,8 +113,8 @@ export default function Records() {
         <label>Age<select value={age} onChange={event => setAge(event.target.value)}><option value="">All ages</option>{ageOptions.map(([value,label]) => <option value={value} key={value}>{label}</option>)}</select></label>
         <label>Barangay<select value={barangay} onChange={event => setBarangay(event.target.value)}><option value="">All barangays</option>{barangays.map(value => <option key={value}>{value}</option>)}</select></label>
         <label>Disability Type<select value={type} onChange={event => setType(event.target.value)}><option value="">All disability types</option>{types.map(value => <option key={value}>{value}</option>)}</select></label>
-        <label>Gender<select value={gender} onChange={event => setGender(event.target.value)}><option value="">All genders</option><option value="Male">Male</option><option value="Female">Female</option></select></label>
-        <label>Status<select value={status} onChange={event => setStatus(event.target.value)}><option value="">All statuses</option><option value="Active">Active</option><option value="Inactive">Inactive</option></select></label>
+        <label>Gender<select value={gender} onChange={event => updateFilters({gender:event.target.value})}><option value="">All genders</option><option value="Male">Male</option><option value="Female">Female</option></select></label>
+        <label>Status<select value={status} onChange={event => updateFilters({status:event.target.value})}><option value="">All statuses</option><option value="Active">Active</option><option value="Inactive">Inactive</option></select></label>
         <button type="button" className="records-clear clear-filters-button" data-active={hasFilters} disabled={!hasFilters} onClick={clearFilters}><RotateCcw size={15}/> Clear Filters</button>
       </div>
 

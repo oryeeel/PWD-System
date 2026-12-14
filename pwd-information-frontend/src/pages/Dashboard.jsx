@@ -44,12 +44,12 @@ function weeklyPoints(records, predicate) {
   return counts.map((count,index) => `${index * 26},${30 - count / highest * 25}`).join(' ')
 }
 
-function Stat({icon,label,value,detail,color,points}) {
-  return <div className="overview-stat" style={{'--stat-color': color}}>
+function Stat({to,icon,label,value,detail,color,points}) {
+  return <Link to={to} className="overview-stat" style={{'--stat-color': color}}>
     <div className="overview-stat-main"><span className="overview-stat-icon">{icon}</span><div><small>{label}</small><strong>{value.toLocaleString()}</strong><span className="overview-stat-detail">{detail}</span></div></div>
     <svg className="stat-sparkline" viewBox="0 0 182 35" preserveAspectRatio="none" aria-hidden="true"><polyline points={points} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" /></svg>
     <div className="stat-foot">Records added over the last 8 weeks</div>
-  </div>
+  </Link>
 }
 
 export default function Dashboard() {
@@ -117,10 +117,10 @@ export default function Dashboard() {
     <div className="page-title"><div><h1>Dashboard Overview</h1></div></div>
     {error && <div className="empty">Could not load records: {error}</div>}
     <div className="overview-stats">
-      <Stat icon={<Users size={27}/>} label="TOTAL PWDS" value={records.length} detail="All records" color="#17954c" points={lines.all}/>
-      <Stat icon={<UserRound size={27}/>} label="MALE" value={male} detail={pct(male)} color="#2f72d6" points={lines.male}/>
-      <Stat icon={<UserRound size={27}/>} label="FEMALE" value={female} detail={pct(female)} color="#9c4bd3" points={lines.female}/>
-      <Stat icon={<Check size={29}/>} label="ACTIVE CASES" value={active} detail={pct(active)} color="#ef8c20" points={lines.active}/>
+      <Stat to="/records" icon={<Users size={27}/>} label="TOTAL PWDS" value={records.length} detail="All records" color="#17954c" points={lines.all}/>
+      <Stat to="/records?gender=Male" icon={<UserRound size={27}/>} label="MALE" value={male} detail={pct(male)} color="#2f72d6" points={lines.male}/>
+      <Stat to="/records?gender=Female" icon={<UserRound size={27}/>} label="FEMALE" value={female} detail={pct(female)} color="#9c4bd3" points={lines.female}/>
+      <Stat to="/records?status=Active" icon={<Check size={29}/>} label="ACTIVE CASES" value={active} detail={pct(active)} color="#ef8c20" points={lines.active}/>
     </div>
 
     <div className="overview-panels">

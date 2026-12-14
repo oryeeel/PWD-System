@@ -1,3 +1,5 @@
+import {hasMessageTemplatePlaceholders} from './messageDrafts.js'
+
 export const MAX_SMS_RECIPIENTS = 20
 export const MAX_SMS_CHARACTERS = 480
 export const PENDING_SMS_KEY = 'pwd_pending_sms_v1'
@@ -10,16 +12,11 @@ export function normalizeSmsPhone(value) {
 }
 
 export function recipientName(record) {
-  return [record?.firstName,record?.middleName,record?.lastName,record?.suffix].filter(Boolean).join(' ') || record?.pwdId || 'Unavailable recipient'
+  return [record?.firstName,record?.middleName,record?.lastName,record?.suffix].filter(Boolean).join(' ').replace(/\s+/g,' ').trim() || record?.pwdId || 'Unavailable recipient'
 }
 
 export function toggleRecipientIds(selected, id) {
   return selected.includes(id) ? selected.filter(value => value !== id) : [...new Set([...selected,id])]
-}
-
-export function selectMatchingRecipientIds(selected, matching, checked) {
-  const ids = new Set(matching)
-  return checked ? [...new Set([...selected,...ids])] : selected.filter(id => !ids.has(id))
 }
 
 export function selectedSmsRecipients(recipientIds, records) {
@@ -56,13 +53,24 @@ export function estimateSms(message) {
   return {encoding,units,segments}
 }
 
+export function smsPreviews(message, recipients) {
+  const byPhone = new Map()
+  for (const recipient of recipients) {
+    if (!recipient.phoneNumber) continue
+    byPhone.set(recipient.phoneNumber, byPhone.has(recipient.phoneNumber) || recipient.name === recipient.pwdId ? '' : recipient.name)
+  }
+  return [...byPhone.values()].map(name => message.trim().replace(/(, )?\{\{recipientName\}\}/g, (_, comma) => name ? (comma || '') + name : ''))
+}
+
 export function validateSms(form, recipients) {
   if (!form.message.trim()) return 'Enter a message before sending.'
+  if (hasMessageTemplatePlaceholders(form.message)) return 'Fill in the bracketed details before sending.'
   if (form.message.trim().length > MAX_SMS_CHARACTERS) return `Keep the message to ${MAX_SMS_CHARACTERS} characters or fewer.`
   if (!recipients.length) return 'Select at least one recipient before sending.'
   if (recipients.length > MAX_SMS_RECIPIENTS) return `Select no more than ${MAX_SMS_RECIPIENTS} recipients per batch.`
   const invalid = recipients.filter(recipient => !recipient.phoneNumber || recipient.missing)
   if (invalid.length) return `Remove recipients with an unavailable record or invalid Philippine mobile number before sending: ${invalid.map(recipient => recipient.name).join(', ')}.`
+  if (smsPreviews(form.message, recipients).some(message => !message.trim() || message.length > MAX_SMS_CHARACTERS)) return `Keep each personalized message between 1 and ${MAX_SMS_CHARACTERS} characters.`
   return ''
 }
 
@@ -81,8 +89,25 @@ export function smsResultSummary(counts) {
   return `${counts.submitted} submitted, ${counts.failed} failed, ${counts.unknown} unconfirmed, ${counts.notSent} not sent.`
 }
 
+export function resendRecipientIds(item, history) {
+  const retried = new Set(history.filter(attempt => attempt.retryOf === item.id && attempt.requestId)
+    .flatMap(attempt => attempt.recipientIds || []))
+  const protectedIds = new Set((item.results || [])
+    .filter(result => !['Failed','NotSent'].includes(result.status))
+    .flatMap(result => result.recipientIds || []))
+  return [...new Set((item.results || [])
+    .filter(result => ['Failed','NotSent'].includes(result.status))
+    .flatMap(result => result.recipientIds || []))]
+    .filter(id => !retried.has(id) && !protectedIds.has(id))
+}
+
 export function smsConfirmation(form, recipients) {
   const unique = new Set(recipients.map(recipient => recipient.phoneNumber)).size
+  if (form.message.includes('{{recipientName}}')) {
+    const previews = smsPreviews(form.message, recipients)
+    const segments = previews.reduce((total, message) => total + estimateSms(message).segments, 0)
+    return `Submit this ${form.type.toLowerCase()} to ${recipients.length} selected recipient(s) at ${unique} unique phone number(s)?\n\nPreview for the first number:\n${previews[0]}\n\nEstimated SMS usage: ${segments} segment(s) total.${unique < recipients.length ? '\nShared numbers receive one message with a general greeting.' : ''}\nIPROG headers and encoding may increase credit usage. Submission does not confirm delivery.`
+  }
   const usage = estimateSms(form.message)
   return `Submit this ${form.type.toLowerCase()} to ${recipients.length} selected recipient(s) at ${unique} unique phone number(s)?\n\n${form.message.trim()}\n\nEstimated SMS usage: ${usage.segments} segment(s) per number × ${unique} number(s) = ${usage.segments * unique} segment(s) (${usage.encoding}).${unique < recipients.length ? '\nRecipients sharing a phone number receive only one message.' : ''}\nIPROG headers and encoding may increase credit usage. Submission does not confirm delivery.`
 }

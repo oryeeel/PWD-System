@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {MAX_SMS_RECIPIENTS,normalizeSmsPhone,selectedSmsRecipients,toggleRecipientIds,selectMatchingRecipientIds,estimateSms,validateSms,smsPayloadKey,readPendingSms,PENDING_SMS_KEY,smsResultSummary,smsConfirmation} from '../src/utils/sms.js'
+import {messageTemplates} from '../src/utils/messageDrafts.js'
+import {MAX_SMS_CHARACTERS,MAX_SMS_RECIPIENTS,normalizeSmsPhone,selectedSmsRecipients,toggleRecipientIds,estimateSms,smsPreviews,validateSms,smsPayloadKey,readPendingSms,PENDING_SMS_KEY,smsResultSummary,smsConfirmation,resendRecipientIds} from '../src/utils/sms.js'
 
 const records = [
   {pwdId:'TEST-1',firstName:'Test',middleName:'A',lastName:'One',contact:'09170000001'},
@@ -9,6 +10,48 @@ const records = [
   {pwdId:'TEST-4',firstName:'Invalid',lastName:'Number',contact:'123'},
 ]
 const form = {type:'Announcement',recipientIds:['TEST-1','TEST-2'],message:'Test announcement'}
+
+test('resend selects only failed or unsubmitted recipients without a recorded retry',()=>{
+  const original = {id:'original',results:[
+    {status:'Queued',recipientIds:['sent']},
+    {status:'Unknown',recipientIds:['unconfirmed']},
+    {status:'Failed',recipientIds:['rejected','unconfirmed']},
+    {status:'NotSent',recipientIds:['skipped','rejected']},
+  ]}
+  assert.deepEqual(resendRecipientIds(original,[]),['rejected','skipped'])
+  assert.deepEqual(resendRecipientIds(original,[
+    {retryOf:'original',recipientIds:['skipped']},
+    {retryOf:'original',requestId:'new-attempt',recipientIds:['rejected']},
+  ]),['skipped'])
+  assert.deepEqual(resendRecipientIds({id:'legacy',status:'Failed'},[]),[])
+})
+
+test('template details must be filled before sending',()=>{
+  const recipients = selectedSmsRecipients(form.recipientIds,records)
+  assert.equal(validateSms({...form,message:messageTemplates.Schedule},recipients),'Fill in the bracketed details before sending.')
+  assert.equal(validateSms({...form,message:'Ang inyong interbyu kay sa [petsa].'},recipients),'Fill in the bracketed details before sending.')
+  assert.equal(validateSms({...form,message:'MSWDO Villanueva: Your appointment is scheduled for Monday at 9 AM.'},recipients),'')
+})
+
+test('each SMS template includes a Bisaya paragraph and fits the message limit',()=>{
+  for (const [type,message] of Object.entries(messageTemplates)) {
+    const [english,bisaya] = message.split('\n\n')
+    assert.ok(english && bisaya && english !== bisaya,type)
+    assert.match(english,/\{\{recipientName\}\}/)
+    assert.match(bisaya,/\{\{recipientName\}\}/)
+    assert.ok(message.length <= MAX_SMS_CHARACTERS,type)
+  }
+})
+
+test('SMS previews personalize both greetings and leave shared numbers anonymous',()=>{
+  const recipients = selectedSmsRecipients(['TEST-1','TEST-3','TEST-2'],records)
+  const previews = smsPreviews(messageTemplates.Announcement,recipients)
+  assert.match(previews[0],/^Hello!/)
+  assert.match(previews[0],/Maayong adlaw!/)
+  assert.match(previews[1],/^Hello, Test Two!/)
+  assert.match(previews[1],/Maayong adlaw, Test Two!/)
+  assert.match(validateSms({...form,message:'x'.repeat(463)+'{{recipientName}}'},[{...recipients[2],name:'A much longer recipient name'}]),/480/)
+})
 
 test('selection, deselection and X removal keep a unique list without changing beneficiary data',()=>{
   const before = structuredClone(records)
@@ -21,12 +64,6 @@ test('selection, deselection and X removal keep a unique list without changing b
   ids = toggleRecipientIds(ids,'TEST-2')
   assert.deepEqual(selectedSmsRecipients(ids,records),[])
   assert.deepEqual(records,before)
-})
-
-test('filtered select all adds matching records once and deselects only matches',()=>{
-  assert.deepEqual(selectMatchingRecipientIds(['TEST-1'],['TEST-1','TEST-2'],true),['TEST-1','TEST-2'])
-  assert.deepEqual(selectMatchingRecipientIds(['TEST-1','TEST-2','TEST-3'],['TEST-1','TEST-2'],false),['TEST-3'])
-  assert.deepEqual(selectMatchingRecipientIds(['TEST-3'],[],true),['TEST-3'])
 })
 
 test('phone validation accepts Philippine forms and deduplicates normalized numbers for usage',()=>{

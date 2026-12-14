@@ -2,6 +2,9 @@ import {getSession,clearSession} from './storage'
 export const serverAuthEnabled = import.meta.env.VITE_SERVER_AUTH === 'true'
 
 export function apiFetch(url, options = {}) {
+  if (import.meta.env.VITE_SMS_PREVIEW === true) {
+    return import('./smsPreviewApi.js').then(({smsPreviewFetch}) => smsPreviewFetch(url,options))
+  }
   const headers = new Headers(options.headers)
   const user = getSession()
   if (user && !serverAuthEnabled) headers.set('X-PWD-Actor', encodeURIComponent(JSON.stringify({id:user.id,username:user.username,fullname:user.fullname,role:user.role})))

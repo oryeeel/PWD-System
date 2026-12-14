@@ -263,6 +263,7 @@ export default function Messages() {
       <button type="button" className="messages-new" onClick={startNew}><Send size={15}/> New Message</button>
     </header>
     {error && <div className="error">Could not load PWD recipients: {error}</div>}
+    {import.meta.env.VITE_SMS_PREVIEW === true && <p className="messages-notice">SMS preview with fictional recipients. Choose Robin Sample to simulate a failed first attempt and test Resend. This preview sends no real SMS.</p>}
     {notice && <div className="messages-notice" role="status">{notice}</div>}
     {pendingSms && <div className="messages-pending" role="status"><span>An SMS submission has no saved result yet. Resume it to avoid duplicate messages.</span><button type="button" disabled={sending} onClick={resumePending}>Resume submission</button></div>}
     <div className="messages-tabs" role="tablist" aria-label="Message status">{messageTabs.map(([value,label]) => <button key={value} type="button" role="tab" aria-selected={tab === value} className={tab === value ? 'active' : ''} onClick={() => {setTab(value);setPage(1)}}>{label}</button>)}</div>

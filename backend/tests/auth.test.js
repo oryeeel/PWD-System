@@ -57,7 +57,7 @@ test('legacy weak passwords can still log in, bad passwords/origins fail, and lo
   const response=await login('test-password-only');
   assert.equal(response.status,200);
   assert.ok(!(await response.json()).passwordHash);
-  const cookie=response.headers.get('set-cookie').split(';')[0];
+  const cookie=response.headers.getSetCookie().find(cookie=>cookie.startsWith('pwd.sid=')).split(';')[0];
   const headers={Cookie:cookie,Origin:origin};
   assert.equal((await request('/api/records',{headers})).status,200);
   assert.equal((await request('/api/users',{headers})).status,403);
@@ -127,7 +127,7 @@ test('administrator login requires a single-use email code before creating an au
   assert.equal(login.status,200);
   assert.deepEqual(await login.json(),{mfaRequired:true,emailHint:'a***@example.test'});
   assert.equal(codes.length,1);assert.equal(codes[0].email,admin.email);assert.match(codes[0].code,/^\d{6}$/);
-  const challengeCookie=login.headers.get('set-cookie').split(';')[0];
+  const challengeCookie=login.headers.getSetCookie().find(cookie=>cookie.startsWith('pwd.sid=')).split(';')[0];
   assert.equal((await fetch(base+'/api/records',{headers:{Cookie:challengeCookie}})).status,401);
   const verify=(code,cookie=challengeCookie)=>fetch(base+'/api/auth/login/verify-mfa',{
     method:'POST',headers:{Origin:origin,'Content-Type':'application/json',Cookie:cookie},body:JSON.stringify({code}),
@@ -136,9 +136,24 @@ test('administrator login requires a single-use email code before creating an au
   const verified=await verify(codes[0].code);
   assert.equal(verified.status,200);
   const user=await verified.json();assert.equal(user.role,'Admin');assert.equal(user.passwordHash,undefined);
-  const authCookie=verified.headers.get('set-cookie').split(';')[0];
+  const authCookie=verified.headers.getSetCookie().find(cookie=>cookie.startsWith('pwd.sid=')).split(';')[0];
   assert.equal((await fetch(base+'/api/records',{headers:{Cookie:authCookie}})).status,200);
   assert.equal((await verify(codes[0].code,challengeCookie)).status,400);
+
+  const remembered = verified.headers.getSetCookie().find(cookie=>cookie.startsWith('pwd.admin-device='));
+  assert.match(remembered,/HttpOnly/);
+  const deviceCookie = remembered.split(';')[0];
+  const loginAgain = (cookie,password='test-password-only') => fetch(base+'/api/auth/login',{
+    method:'POST',headers:{Origin:origin,'Content-Type':'application/json',Cookie:cookie},
+    body:JSON.stringify({username:'admin',password,role:'Admin'}),
+  });
+  assert.equal((await loginAgain(deviceCookie,'incorrect')).status,401);
+  const trustedLogin = await loginAgain(deviceCookie);
+  assert.equal((await trustedLogin.json()).role,'Admin');
+  assert.equal(codes.length,1);
+  admin.sessionVersion++;
+  assert.equal((await (await loginAgain(deviceCookie)).json()).mfaRequired,true);
+  assert.equal(codes.length,2);
 });
 
 test('Admin sign-in codes expire, allow five attempts, and enforce resend cooldown',async t=>{
@@ -161,7 +176,7 @@ test('Admin sign-in codes expire, allow five attempts, and enforce resend cooldo
   const request=(path,body,cookie)=>fetch(base+path,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',...(cookie?{Cookie:cookie}:{})},body:body===undefined?undefined:JSON.stringify(body)});
   const startLogin=async()=>{
     const response=await request('/api/auth/login',{username:'admin',password:'test-password-only',role:'Admin'});
-    return {cookie:response.headers.get('set-cookie').split(';')[0],response};
+    return {cookie:response.headers.getSetCookie().find(cookie=>cookie.startsWith('pwd.sid=')).split(';')[0],response};
   };
   const first=await startLogin();
   assert.equal((await request('/api/auth/login/resend-mfa',undefined,first.cookie)).status,429);
@@ -200,7 +215,7 @@ test('session activity expires after 15 idle minutes and the absolute lifetime r
   const login=()=>fetch(base+'/api/auth/login',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({username:'staff',password:'test-password-only',role:'Staff'})});
   const protectedRequest=cookie=>fetch(base+'/api/records',{headers:{Cookie:cookie}});
   const firstLogin=await login();
-  const idleCookie=firstLogin.headers.get('set-cookie').split(';')[0];
+  const idleCookie=firstLogin.headers.getSetCookie().find(cookie=>cookie.startsWith('pwd.sid=')).split(';')[0];
   assert.match(firstLogin.headers.get('set-cookie'),/Expires=/);
   currentTime=new Date(currentTime.getTime()+14*60*1000);
   assert.equal((await protectedRequest(idleCookie)).status,200);
@@ -209,7 +224,7 @@ test('session activity expires after 15 idle minutes and the absolute lifetime r
 
   currentTime=new Date('2026-11-19T11:00:00.000Z');
   const activeLogin=await login();
-  const activeCookie=activeLogin.headers.get('set-cookie').split(';')[0];
+  const activeCookie=activeLogin.headers.getSetCookie().find(cookie=>cookie.startsWith('pwd.sid=')).split(';')[0];
   for(let elapsed=0;elapsed<8*60*60*1000;elapsed+=14*60*1000){
     currentTime=new Date(currentTime.getTime()+14*60*1000);
     if(currentTime.getTime()-new Date('2026-11-19T11:00:00.000Z').getTime()>=8*60*60*1000)break;
@@ -243,9 +258,9 @@ test('admin edits preserve staff roles and passwords and reject permanent staff 
   t.after(()=>{server.closeAllConnections();return new Promise(resolve=>server.close(resolve))});
   const base=`http://127.0.0.1:${server.address().port}`;
   const login=await fetch(base+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json',Origin:origin},body:JSON.stringify({username:'admin',password:'test-password-only',role:'Admin'})});
-  const challengeCookie=login.headers.get('set-cookie').split(';')[0];
+  const challengeCookie=login.headers.getSetCookie().find(cookie=>cookie.startsWith('pwd.sid=')).split(';')[0];
   const verified=await fetch(base+'/api/auth/login/verify-mfa',{method:'POST',headers:{'Content-Type':'application/json',Origin:origin,Cookie:challengeCookie},body:JSON.stringify({code:adminCodes[0].code})});
-  const cookie=verified.headers.get('set-cookie').split(';')[0];
+  const cookie=verified.headers.getSetCookie().find(cookie=>cookie.startsWith('pwd.sid=')).split(';')[0];
   const edit=(body,id=target._id)=>fetch(base+'/api/users/'+id,{method:'PATCH',headers:{'Content-Type':'application/json',Origin:origin,Cookie:cookie},body:JSON.stringify(body)});
   const response=await edit({username:'staff.updated',fullname:'Updated Staff',password:'',role:'Admin',status:'Archived'});
   assert.equal(response.status,200);assert.ok(!(await response.json()).passwordHash);
@@ -299,13 +314,13 @@ test('administrator password resets revoke all earlier sessions while profile ed
     const response=await fetch(base+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json',Origin:origin},body:JSON.stringify({username:user.username,role:user.role,password})});
     const result=await response.clone().json().catch(()=>({}));
     if(!result.mfaRequired)return response;
-    const challengeCookie=response.headers.get('set-cookie').split(';')[0];
+    const challengeCookie=response.headers.getSetCookie().find(cookie=>cookie.startsWith('pwd.sid=')).split(';')[0];
     return fetch(base+'/api/auth/login/verify-mfa',{method:'POST',headers:{'Content-Type':'application/json',Origin:origin,Cookie:challengeCookie},body:JSON.stringify({code:adminCodes[adminCodes.length-1].code})});
   };
   const cookieFor=async user=>{
     const response=await login(user);assert.equal(response.status,200);
     const payload=await response.json();assert.ok(!('passwordHash' in payload));assert.ok(!('sessionVersion' in payload));
-    return response.headers.get('set-cookie').split(';')[0];
+    return response.headers.getSetCookie().find(cookie=>cookie.startsWith('pwd.sid=')).split(';')[0];
   };
   const adminCookie=await cookieFor(admin);
   const staffCookies=[await cookieFor(staff),await cookieFor(staff)];
@@ -347,7 +362,7 @@ test('administrator password resets revoke all earlier sessions while profile ed
   assert.equal((await login(otherAdmin,originalPassword)).status,401);
   const otherAdminLogin=await login(otherAdmin,'Other-admin1!');
   assert.equal(otherAdminLogin.status,200);
-  assert.equal((await records(otherAdminLogin.headers.get('set-cookie').split(';')[0])).status,200);
+  assert.equal((await records(otherAdminLogin.headers.getSetCookie().find(cookie=>cookie.startsWith('pwd.sid=')).split(';')[0])).status,200);
 
   // An administrator resetting their own password must sign in again too.
   assert.equal((await edit(admin,{password:'Admin-reset1!'})).status,200);
@@ -356,5 +371,5 @@ test('administrator password resets revoke all earlier sessions while profile ed
   assert.equal((await login(admin,originalPassword)).status,401);
   const adminLogin=await login(admin,'Admin-reset1!');
   assert.equal(adminLogin.status,200);
-  assert.equal((await records(adminLogin.headers.get('set-cookie').split(';')[0])).status,200);
+  assert.equal((await records(adminLogin.headers.getSetCookie().find(cookie=>cookie.startsWith('pwd.sid=')).split(';')[0])).status,200);
 });

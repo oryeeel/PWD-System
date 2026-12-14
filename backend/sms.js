@@ -76,7 +76,7 @@ function createSmsHandler({model,env = process.env,send = fetch,now = Date.now,
     const text = message.trim();
     const actor = req.authUser?.id || 'local';
     const fingerprint = createHash('sha256').update(JSON.stringify({actor,ids:[...ids].sort(),message:text})).digest('hex');
-    let store, groups, startedAt;
+    let store, groups, personalizedMessages, startedAt;
     function replyReservation(reservation) {
       if (reservation.status === 'replay') return res.json({...reservation.result,replayed:true});
       if (reservation.status === 'conflict') return res.status(409).json({requestId,message:'This submission ID was already used for different content. Start a new message.'});
@@ -87,7 +87,7 @@ function createSmsHandler({model,env = process.env,send = fetch,now = Date.now,
       store = getSubmissionStore ? getSubmissionStore() : submissionStore;
       const existing = await store.lookup?.({requestId,fingerprint,now:now()});
       if (existing) return replyReservation(existing);
-      const records = await model.find({pwdId:{$in:ids},deletedAt:null},'pwdId contact');
+      const records = await model.find({pwdId:{$in:ids},deletedAt:null},'pwdId contact firstName middleName lastName suffix');
       const recordsById = new Map(records.map(record => [record.pwdId,record]));
       const invalidRecipientIds = ids.filter(id => !normalizePhone(recordsById.get(id)?.contact));
       if (invalidRecipientIds.length) return res.status(400).json({message:'Every selected beneficiary must have an active record and a valid Philippine mobile number. Remove invalid recipients before sending.',invalidRecipientIds});
@@ -98,6 +98,16 @@ function createSmsHandler({model,env = process.env,send = fetch,now = Date.now,
         byPhone.get(phoneNumber).recipientIds.push(id);
       }
       groups = [...byPhone.values()];
+      personalizedMessages = groups.map(({recipientIds}) => {
+        const record = recordsById.get(recipientIds[0]);
+        const name = recipientIds.length === 1
+          ? [record.firstName,record.middleName,record.lastName,record.suffix].filter(Boolean).join(' ').replace(/\s+/g,' ').trim()
+          : '';
+        return text.replace(/(, )?\{\{recipientName\}\}/g, (_, comma) => name ? (comma || '') + name : '');
+      });
+      if (personalizedMessages.some(message => !message.trim() || message.length > MAX_MESSAGE_LENGTH)) {
+        return res.status(400).json({message:`Keep each personalized message between 1 and ${MAX_MESSAGE_LENGTH} characters.`});
+      }
       const pendingResult = {requestId,replayed:false,status:'Unknown',
         results:groups.map(group => ({...group,status:'Unknown',message:'The server could not recover this submission result. Check IPROG history before retrying.'})),
         counts:{selected:ids.length,unique:groups.length,duplicates:ids.length - groups.length,submitted:0,failed:0,unknown:groups.length,notSent:0},
@@ -121,7 +131,7 @@ function createSmsHandler({model,env = process.env,send = fetch,now = Date.now,
         try {
           const response = await send('https://www.iprogsms.com/api/v1/sms_messages',{
             method:'POST',headers:{'Content-Type':'application/json'},
-            body:JSON.stringify({api_token:env.IPROG_API_TOKEN,phone_number:group.phoneNumber,message:text}),
+            body:JSON.stringify({api_token:env.IPROG_API_TOKEN,phone_number:group.phoneNumber,message:personalizedMessages[index]}),
             signal:AbortSignal.timeout(providerTimeoutMs),
           });
           const data = await response.json();

@@ -1,37 +1,49 @@
 @media screen {
-  .app-shell .record-workspace{max-width:1280px}
-  .record-workspace-shell{display:grid;grid-template-columns:190px minmax(0,1fr) 245px;gap:24px;background:#fff;border:1px solid #e2eae4;border-radius:18px;padding:24px;align-items:start}
-  .record-profile-sidebar{display:flex;flex-direction:column;align-items:center;gap:12px;min-width:0}
-  .record-portrait{width:100%;aspect-ratio:1/1.08;border-radius:12px;overflow:hidden;background:#edf6ef;color:#719780;display:grid;place-items:center}
+  .app-shell .record-workspace{max-width:1280px;container-type:inline-size}
+  .record-workspace-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+  .record-workspace .record-workspace-heading h1{margin:0}
+  .record-workspace-heading .record-back{margin:0;white-space:nowrap}
+  .record-workspace-shell{display:grid;grid-template-columns:140px minmax(0,1fr) minmax(170px,22%);gap:14px;background:#fff;border:1px solid #e2eae4;border-radius:14px;padding:14px;align-items:start}
+  .record-profile-sidebar{display:flex;flex-direction:column;align-items:center;gap:7px;min-width:0}
+  .record-portrait{width:min(100%,120px);aspect-ratio:1/1.08;border-radius:9px;overflow:hidden;background:#edf6ef;color:#719780;display:grid;place-items:center}
   .record-portrait img{width:100%;height:100%;object-fit:cover}
-  .record-profile-sidebar>strong{font-size:15px}.record-profile-sidebar nav{width:100%;display:grid;gap:6px;margin:12px 0}
-  .record-profile-sidebar nav button{display:flex;align-items:center;gap:8px;text-align:left;border:0;background:transparent;border-radius:8px;padding:12px 8px;color:#52665a;font:inherit;font-size:12px;cursor:pointer}
-  .record-profile-sidebar nav button[aria-pressed=true]{background:#e1f5e8;color:#087f46;font-weight:650}
-  .record-profile-sidebar nav svg{flex:none}.record-profile-sidebar>.secondary{gap:8px;font-size:12px}
-  .record-workspace-content{min-width:0}.record-name-heading{border-bottom:1px solid #e6eee8;padding-bottom:16px;margin-bottom:20px}
-  .app-shell .record-name-heading h2{font-size:23px;margin:0;overflow-wrap:anywhere}.record-name-heading p{font-size:12px;color:#718076;margin:6px 0 0}
-  .record-workspace h3{font-size:15px;margin:0 0 16px}.record-info-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 20px}
-  .record-info-grid .record-field{display:block;border-bottom:1px solid #eff3f0;padding-bottom:10px;font-size:13px}
-  .record-info-grid .record-field>span:first-child{display:block;font-size:11px;font-weight:500;color:#687c6e;margin-bottom:5px}
+  .record-profile-sidebar>strong{font-size:15px}
+  .record-profile-sidebar>.secondary{align-self:center;width:min(100%,132px);min-height:32px;gap:6px;padding:5px 8px;font-size:12px;line-height:1.25;white-space:nowrap}
+  .record-profile-sidebar>.record-status+.secondary{margin-top:9px}
+  .record-workspace .record-profile-sidebar>.record-archive-action{color:#9a4819}
+  .record-profile-sidebar>.record-archive-action:disabled{opacity:.6;cursor:wait}
+  .record-workspace-content{min-width:0}.record-name-heading{border-bottom:1px solid #e6eee8;padding-bottom:7px;margin-bottom:10px}
+  .app-shell .record-name-heading h2{font-size:20px;margin:0;overflow-wrap:anywhere}.record-name-heading p{font-size:12px;color:#718076;margin:3px 0 0}
+  .record-workspace h3{font-size:14px;margin:0 0 8px}.record-info-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 12px}
+  .record-info-grid .record-field{display:block;min-width:0;border-bottom:1px solid #eff3f0;padding-bottom:5px;font-size:13px;overflow-wrap:anywhere}
+  .record-info-grid .record-field>span:first-child{display:block;font-size:11px;font-weight:500;color:#687c6e;margin-bottom:2px}
   .record-info-grid .record-field>span:nth-child(2){display:none}.record-info-grid .record-field strong{font-weight:600;line-height:1.5}
   .record-workspace .record-detail-actions{justify-content:flex-start;gap:10px;border-top:1px solid #e6eee8;padding-top:18px;margin-top:20px}
   .record-workspace .record-detail-actions button{padding:9px 12px}
-  .record-docs-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-  .record-docs-grid article{min-width:0;border:1px solid #e1ebe4;border-radius:10px;padding:10px}
-  .record-doc-thumb{height:125px;display:grid;place-items:center;background:#f1f8f3;color:#439467;border-radius:6px;overflow:hidden}
-  .record-doc-thumb img{height:100%;width:100%;object-fit:contain}.record-docs-grid h4{font-size:12px;margin:12px 0}
-  .record-docs-grid .secondary{font-size:11px;gap:5px;padding:6px 8px}.record-docs-grid p,.record-doc-note{font-size:12px;color:#718076;line-height:1.5}
-  .document-photo-upload{position:relative;display:flex;align-items:center;justify-content:center;gap:5px;font-size:11px;color:#087f46;border:1px dashed #8ebba0;border-radius:8px;padding:8px;margin-top:8px;cursor:pointer}
+  .record-docs-section{margin-top:12px}
+  .record-docs-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .record-docs-grid article{display:grid;grid-template-columns:32px minmax(0,1fr);align-items:center;gap:4px 5px;min-width:0;border:1px solid #e1ebe4;border-radius:8px;padding:5px}
+  .record-doc-thumb{width:32px;height:32px;display:grid;place-items:center;background:#f1f8f3;color:#439467;border-radius:5px;overflow:hidden}
+  .record-doc-thumb img{height:100%;width:100%;object-fit:contain}.record-doc-thumb svg{width:18px;height:18px}
+  .record-docs-grid h4{font-size:11px;line-height:1.25;margin:0;overflow-wrap:anywhere}
+  .record-docs-grid :is(.secondary,p,.document-photo-upload){grid-column:1/-1;margin:0}
+  .record-docs-grid .secondary{justify-self:start;font-size:11px;gap:4px;padding:3px 6px}.record-docs-grid p,.record-doc-note{font-size:11px;color:#586d5f;line-height:1.4}
+  .record-doc-note{margin:4px 0 0}
+  .document-photo-upload{position:relative;display:flex;align-items:center;justify-content:center;gap:4px;font-size:11px;color:#087f46;border:1px dashed #8ebba0;border-radius:6px;padding:4px;cursor:pointer}
   .document-photo-upload input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}.document-photo-upload:focus-within{outline:2px solid #087f46;outline-offset:2px}.document-photo-upload:has(input:disabled){opacity:.5}
   .document-preview-backdrop{position:fixed;inset:0;z-index:50;background:#10251cb3;display:grid;place-items:center;padding:20px}
   .document-preview-dialog{width:min(900px,100%);max-height:90dvh;display:flex;flex-direction:column;background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 20px 60px #0003}
   .document-preview-dialog header{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px 18px;border-bottom:1px solid #e1e9e3}.document-preview-dialog h2{font-size:18px;margin:0}.document-preview-dialog button{display:grid;place-items:center;border:0;border-radius:8px;background:#eef5ef;padding:7px;cursor:pointer}
   .document-preview-dialog>img{display:block;min-height:0;width:100%;object-fit:contain;max-height:calc(90dvh - 70px);padding:16px}
-  .record-location-panel{min-width:0;border-left:1px solid #e6eee8;padding-left:20px}.record-location-panel h3{display:flex;align-items:center;gap:6px}
-  .record-location-panel iframe{border:0;width:100%;height:230px;border-radius:10px;background:#edf5ef}
-  .record-location-panel h4{font-size:12px;margin:16px 0 6px}.record-location-panel p{font-size:12px;line-height:1.6;margin:0 0 10px}
-  .record-location-panel small{display:block;font-size:11px;color:#718076;line-height:1.5}.record-location-panel a{display:inline-flex;gap:6px;align-items:center;color:#087f46;margin-top:14px;font-size:12px}
-  @media(max-width:1200px){.record-workspace-shell{grid-template-columns:160px minmax(0,1fr);gap:20px}.record-location-panel{grid-column:2;border-left:0;border-top:1px solid #e6eee8;padding:18px 0 0}.record-location-panel iframe{height:200px}}
-  @media(max-width:650px){.record-workspace-shell{grid-template-columns:1fr;padding:18px}.record-profile-sidebar{align-items:stretch}.record-portrait{width:130px;justify-self:center;align-self:center}.record-profile-sidebar>strong,.record-profile-sidebar>.record-status{align-self:center}.record-profile-sidebar nav{grid-template-columns:1fr 1fr;margin:0}.record-location-panel{grid-column:1}.record-info-grid{gap:12px}.record-docs-grid{grid-template-columns:1fr}.record-doc-thumb{height:150px}}
+  .document-preview-actions{display:flex;align-items:center;gap:8px}
+  .document-preview-actions .document-photo-upload{white-space:nowrap;padding:6px 8px}
+  .document-preview-feedback{padding:0 18px;font-size:12px}
+  .record-location-panel{min-width:0;border-left:1px solid #e6eee8;padding-left:12px;overflow-wrap:anywhere}.record-location-panel h3{display:flex;align-items:center;gap:6px}
+  .record-location-panel iframe{border:0;width:100%;height:clamp(130px,23dvh,185px);border-radius:8px;background:#edf5ef}
+  .record-location-panel h4{font-size:12px;margin:8px 0 3px}.record-location-panel p{font-size:12px;line-height:1.45;margin:0 0 5px}
+  .record-location-panel small{display:block;font-size:11px;color:#718076;line-height:1.4}.record-location-panel a{display:inline-flex;gap:6px;align-items:center;color:#087f46;margin-top:6px;font-size:12px}
+  @container (min-width:740px){.record-info-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+  @container (max-width:690px){.record-workspace-shell{grid-template-columns:130px minmax(0,1fr)}.record-location-panel{grid-column:2;border-left:0;border-top:1px solid #e6eee8;padding:10px 0 0}}
+  @container (max-width:480px){.record-workspace-shell{grid-template-columns:1fr}.record-location-panel{grid-column:1}.record-docs-grid{grid-template-columns:1fr}}
 }
-@media print{.record-profile-sidebar nav,.record-profile-sidebar>.secondary,.record-location-panel,.record-docs-section{display:none!important}.record-personal-section[hidden]{display:block}.record-portrait img{max-width:100px}.record-workspace-shell{display:block}.record-info-grid{display:grid;gap:10px}}
+@media print{.record-profile-sidebar>.secondary,.record-location-panel,.record-docs-section{display:none!important}.record-portrait img{max-width:100px}.record-workspace-shell{display:block}.record-info-grid{display:grid;gap:10px}}

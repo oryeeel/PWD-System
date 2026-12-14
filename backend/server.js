@@ -4,10 +4,10 @@ const cors = require("cors");
 const dns = require("node:dns");
 const {authenticatedCorsOptions} = require('./requestOrigin');
 
-require("dotenv").config();
+require("dotenv").config({ quiet: true });
 
-// Use Google DNS for MongoDB Atlas DNS lookups
-dns.setServers(["8.8.8.8", "8.8.4.4"]);
+// Keep the Atlas development workaround out of local office deployments.
+if (process.env.MONGODB_URI?.startsWith('mongodb+srv://')) dns.setServers(["8.8.8.8", "8.8.4.4"]);
 
 const PwdRecord = require("./models/PwdRecord");
 const {normalizePwdId} = require('./recordIds');
@@ -15,7 +15,8 @@ const {purgeExpiredArchives, startArchiveCleanup} = require('./archiveRetention'
 const {createSmsHandler} = require('./sms');
 const ActivityLog = require('./models/ActivityLog');
 const AuditChainState = require('./models/AuditChainState');
-const {initializeAuditChain,appendAuditEntry,verifyAuditChain} = require('./auditIntegrity');
+const {initializeAuditChain,appendAuditEntry,verifyAuditChain,pruneAuditChain} = require('./auditIntegrity');
+const {startActivityCleanup,findRetentionBoundary,activityPurgeFilter} = require('./activityRetention');
 const {actorFrom,creatorFor,createActivityMiddleware,createActivityListHandler,createActivityIntegrityHandler} = require('./activityLogs');
 
 const specificDisabilities = new Set([
@@ -50,6 +51,11 @@ app.use(cors(process.env.NODE_ENV === 'production' || process.env.SERVER_AUTH ==
   ? authenticatedCorsOptions(process.env) : {}));
 app.use(express.json({limit: '2mb'}));
 const serverAuth = process.env.NODE_ENV === 'production' || process.env.SERVER_AUTH === 'true';
+let databaseInitialized = false;
+app.use('/api', (req,res,next) => {
+  if (req.path === '/test' || (databaseInitialized && mongoose.connection.readyState === 1)) return next();
+  res.status(503).json({message:'Database unavailable. Please try again later.'});
+});
 const writeActivityLog = serverAuth
   ? (entry,session) => appendAuditEntry(ActivityLog,AuditChainState,process.env.AUDIT_LOG_HMAC_KEY,entry,session)
   : entry => ActivityLog.create(entry);
@@ -72,14 +78,38 @@ app.use('/api/records/:pwdId/document-photos',require('./routes/documentPhotos')
 // ============================================
 // CONNECT TO MONGODB
 // ============================================
-const databaseReady = mongoose
-  .connect(process.env.MONGODB_URI)
+async function connectDatabase() {
+  if (process.env.VERCEL || serverAuth) return mongoose.connect(process.env.MONGODB_URI);
+  if (!process.env.MONGODB_URI) throw new Error('MONGODB_URI is missing.');
+
+  for (;;) {
+    try {
+      return await mongoose.connect(process.env.MONGODB_URI);
+    } catch (error) {
+      if (!['MongooseServerSelectionError','MongoServerSelectionError','MongoNetworkError'].includes(error.name)) throw error;
+      console.error('MongoDB is unreachable. Retrying in 30 seconds.');
+      await require('node:timers/promises').setTimeout(30000,undefined,{ref:false});
+    }
+  }
+}
+
+const databaseReady = connectDatabase()
   .then(async () => {
     if (serverAuth) {
       await require('./auth').bootstrapAdmin();
       await initializeAuditChain(ActivityLog,AuditChainState,process.env.AUDIT_LOG_HMAC_KEY);
     }
     if (!process.env.VERCEL && process.env.DISABLE_ARCHIVE_CLEANUP !== 'true') startArchiveCleanup(PwdRecord);
+    await startActivityCleanup(async cutoff => {
+      const key = process.env.AUDIT_LOG_HMAC_KEY;
+      if (serverAuth || await AuditChainState.exists({_id:'activity-logs'})) {
+        await pruneAuditChain(ActivityLog,AuditChainState,key,cutoff);
+      } else {
+        const boundary = await findRetentionBoundary(ActivityLog);
+        await ActivityLog.deleteMany(activityPurgeFilter(cutoff,boundary));
+      }
+    });
+    databaseInitialized = true;
     console.log("✅ MongoDB connected successfully!");
   })
   .catch((error) => {
@@ -341,7 +371,7 @@ app.put(
 // ============================================
 const PORT = process.env.PORT || 8081;
 
-if (!process.env.VERCEL) databaseReady.then(() => app.listen(PORT, () => {
+if (!process.env.VERCEL) (serverAuth ? databaseReady : Promise.resolve()).then(() => app.listen(PORT, process.env.BIND_HOST || undefined, () => {
   console.log(`🚀 Server running on http://localhost:${PORT}`);
 })).catch(() => {});
 

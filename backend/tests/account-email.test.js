@@ -69,12 +69,12 @@ async function setup(t,{beforeInit}={}) {
     const response = await request('/api/auth/login',{method:'POST',body:{username:user.username,role:user.role,password:suppliedPassword}});
     const result = await response.clone().json().catch(()=>({}));
     if (!result.mfaRequired) return response;
-    const cookie = response.headers.get('set-cookie').split(';')[0];
+    const cookie = response.headers.getSetCookie().find(cookie=>cookie.startsWith('pwd.sid=')).split(';')[0];
     return request('/api/auth/login/verify-mfa',{method:'POST',cookie,body:{code:adminCodes[adminCodes.length-1].code}});
   }
   async function cookieFor(user) {
     const response = await login(user);assert.equal(response.status,200);
-    return response.headers.get('set-cookie').split(';')[0];
+    return response.headers.getSetCookie().find(cookie=>cookie.startsWith('pwd.sid=')).split(';')[0];
   }
   return {admin,staff,archived,users,calls,request,login,cookieFor,adminCodes};
 }
@@ -225,7 +225,7 @@ test('legacy staff can log in and edit profiles but permanent password resets ar
   const staffLogin = await fixture.login(fixture.staff);assert.equal(staffLogin.status,200);
   const staffPayload = await staffLogin.json();assert.equal(staffPayload.email,'');
   for (const field of ['passwordHash','emailVerifiedAt','sessionVersion']) assert.ok(!(field in staffPayload));
-  const staffCookie = staffLogin.headers.get('set-cookie').split(';')[0];
+  const staffCookie = staffLogin.headers.getSetCookie().find(cookie=>cookie.startsWith('pwd.sid=')).split(';')[0];
   const originalHash = fixture.staff.passwordHash;
   const edit = body=>fixture.request(`/api/users/${fixture.staff._id}`,{method:'PATCH',cookie,body:{username:fixture.staff.username,fullname:fixture.staff.fullname,...body}});
   const rejected = await edit({password:'Replacement1!'});

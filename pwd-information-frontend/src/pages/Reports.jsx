@@ -7,7 +7,6 @@ import {buildExcelReport, buildPdfReport, downloadReport} from '../utils/reportE
 import BarangayReport from '../components/BarangayReport'
 import {countAgeGroups} from '../utils/ageGroups'
 
-const colors = ['#16a34a','#2563eb','#f59e0b','#9333ea','#06b6d4','#ef4444','#ec4899','#f97316','#4f46e5','#84cc16','#0d9488','#c026d3']
 const groupNames = {disabilityType:'Disability Type',barangay:'Barangay',gender:'Gender',age:'Age Group',status:'Status'}
 const ageOptions = countAgeGroups([]).map(({label}) => label)
 function groupRecords(records,group) {
@@ -104,17 +103,23 @@ function SummaryReports({group,reportTypeControl,dateRange}) {
   }) : [],[records,start,end,allDates,validRange,disabilityType,barangay,age,gender,status])
   const data = useMemo(() => groupRecords(selected,group),[selected,group])
   const max = Math.max(1,...data.map(([,count]) => count))
-  const tickStep = 25
+  const tickStep = 25 * Math.max(1,Math.ceil(max / 275))
   const chartMax = Math.max(tickStep,Math.ceil(max / tickStep) * tickStep)
   const ticks = Array.from({length:Math.round(chartMax / tickStep) + 1},(_,index) => chartMax - index * tickStep)
 
-  return <div className="reports-page">
+  return <div className="reports-page reports-summary-page">
     <h1>Reports</h1>
     <section className="reports-panel">
       {error && <div className="empty">Could not load records: {error}</div>}
       <div className="reports-controls reports-top-controls">
         {reportTypeControl}
-        <div><label style={{display:'flex',alignItems:'center',gap:8,marginBottom:10}}><input type="checkbox" checked={allDates} onChange={event => setAllDates(event.target.checked)}/> All dates</label><strong>Date Range</strong><div className="reports-dates"><input disabled={allDates} aria-label="Start date" type="date" value={start} onChange={event => {setStart(event.target.value);setEnd(oneMonthAfter(event.target.value))}}/><span>➜</span><input disabled={allDates} aria-label="End date" type="date" value={end} min={start || undefined} onChange={event => setEnd(event.target.value)}/></div></div>
+        <div className="reports-summary-date-range" role="group" aria-label="Date range">
+          <strong>Date Range</strong>
+          <div className="reports-summary-date-controls">
+            <label><input type="checkbox" checked={allDates} onChange={event => setAllDates(event.target.checked)}/> All dates</label>
+            <div className="reports-dates"><input disabled={allDates} aria-label="Start date" type="date" value={start} onChange={event => {setStart(event.target.value);setEnd(oneMonthAfter(event.target.value))}}/><span aria-hidden="true">➜</span><input disabled={allDates} aria-label="End date" type="date" value={end} min={start || undefined} onChange={event => setEnd(event.target.value)}/></div>
+          </div>
+        </div>
       </div>
       <div className="reports-category-filters"><label>Age Group<select value={age} onChange={event => setAge(event.target.value)}><option value="">All age groups</option>{ageOptions.map(label => <option key={label} value={label}>{label}</option>)}<option value="Unspecified">Unspecified</option></select></label><label>Barangay<select value={barangay} onChange={event => setBarangay(event.target.value)}><option value="">All barangays</option>{barangays.map(name => <option key={name} value={name}>{name}</option>)}</select></label><label>Disability Type<select value={disabilityType} onChange={event => setDisabilityType(event.target.value)}><option value="">All disability types</option>{disabilityTypes.map(type => <option key={type} value={type}>{type}</option>)}</select></label><label>Gender<select value={gender} onChange={event => setGender(event.target.value)}><option value="">All genders</option><option>Male</option><option>Female</option></select></label><label>Status<select value={status} onChange={event => setStatus(event.target.value)}><option value="">All statuses</option><option>Active</option><option>Inactive</option></select></label><button type="button" className="clear-filters-button" data-active={Boolean(disabilityType || barangay || age || gender || status)} onClick={() => {setDisabilityType('');setBarangay('');setAge('');setGender('');setStatus('')}} disabled={!disabilityType && !barangay && !age && !gender && !status}>Clear Filters</button></div>
       {!validRange && <div className="error">Choose a start date on or before the end date.</div>}
@@ -122,12 +127,17 @@ function SummaryReports({group,reportTypeControl,dateRange}) {
       <div className="chart-with-axes reports-labeled-chart">
         <div className="chart-y-title">Number of PWD records</div>
         <div className="column-chart-scroll">
-          <div className="column-chart" role="img" aria-label={`PWD by ${groupNames[group]}: ${data.map(([label,count]) => `${label}, ${count}`).join('; ')}`}>
+          <div className="column-chart" role="group" aria-label={`PWD by ${groupNames[group]}`}>
             <div className="chart-axis" aria-hidden="true">{ticks.map(tick => <span key={tick} style={{top:`${(chartMax - tick) / chartMax * 100}%`}}>{tick}</span>)}</div>
             <div className="chart-content">
               <div className="chart-plot">
                 {ticks.map(tick => <div className="chart-gridline chart-gridline-major" key={tick} style={{top:`${(chartMax - tick) / chartMax * 100}%`}}/>)}
-                <div className="chart-columns" style={{gridTemplateColumns:`repeat(${Math.max(1,data.length)},minmax(0,1fr))`}}>{data.map(([label,count],index) => <div className="chart-column" key={label} style={{'--bar-height':`${count / chartMax * 100}%`,'--bar-color':colors[index % colors.length]}}><strong className="chart-bar-value">{count}</strong><div className="chart-bar" style={{height:'var(--bar-height)'}} title={`${label}: ${count} records`}/></div>)}</div>
+                <div className="chart-columns" style={{gridTemplateColumns:`repeat(${Math.max(1,data.length)},minmax(0,1fr))`}}>
+                  {data.map(([label,count]) => <div className="chart-column" key={label} style={{'--bar-height':`${count / chartMax * 100}%`}}>
+                    <div className="chart-bar" role="img" tabIndex={0} aria-label={`${label}: ${count} records`} title={`${label}: ${count} records`} style={{height:'var(--bar-height)'}}/>
+                    <strong className="chart-bar-value" aria-hidden="true">{count}</strong>
+                  </div>)}
+                </div>
               </div>
               <div className="chart-labels" style={{gridTemplateColumns:`repeat(${Math.max(1,data.length)},minmax(0,1fr))`}}>{data.map(([label]) => <div key={label} title={label}>{label}</div>)}</div>
               <div className="chart-x-title">{groupNames[group]} categories</div>

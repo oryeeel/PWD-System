@@ -96,7 +96,7 @@ test('recovery sends an OTP privately, consumes it once, resets the password and
   const {request,users,sent}=await setup(t);
   const login=await request('/api/auth/login',{username:'staff1',password:initialPassword,role:'Staff'});
   assert.equal(login.status,200);
-  const oldCookie=login.headers.get('set-cookie').split(';')[0];
+  const oldCookie=login.headers.getSetCookie().find(cookie=>cookie.startsWith('pwd.sid=')).split(';')[0];
   assert.equal((await request('/api/records',undefined,{method:'GET',headers:{Cookie:oldCookie}})).status,200);
   users[1].mustChangePassword=true;
 
@@ -167,11 +167,11 @@ test('email delivery failures stay generic and do not leave a usable code',async
 test('admin temporary passwords require verification, force change at login and are audited',async t=>{
   const {request,users,logs,adminCodes}=await setup(t);
   const adminChallenge=await request('/api/auth/login',{username:'admin',password:initialPassword,role:'Admin'});
-  const challengeCookie=adminChallenge.headers.get('set-cookie').split(';')[0];
+  const challengeCookie=adminChallenge.headers.getSetCookie().find(cookie=>cookie.startsWith('pwd.sid=')).split(';')[0];
   const adminLogin=await request('/api/auth/login/verify-mfa',{code:adminCodes[0].code},{headers:{Cookie:challengeCookie}});
-  const adminCookie=adminLogin.headers.get('set-cookie').split(';')[0];
+  const adminCookie=adminLogin.headers.getSetCookie().find(cookie=>cookie.startsWith('pwd.sid=')).split(';')[0];
   const staffLogin=await request('/api/auth/login',{username:'staff1',password:initialPassword,role:'Staff'});
-  const staffCookie=staffLogin.headers.get('set-cookie').split(';')[0];
+  const staffCookie=staffLogin.headers.getSetCookie().find(cookie=>cookie.startsWith('pwd.sid=')).split(';')[0];
   const path=`/api/users/${staffId}/temporary-password`;
   assert.equal((await request(path,{identityVerified:true},{headers:{Cookie:staffCookie}})).status,403);
   assert.equal((await request(path,{identityVerified:false},{headers:{Cookie:adminCookie}})).status,400);
@@ -191,7 +191,7 @@ test('admin temporary passwords require verification, force change at login and 
   const temporaryLogin=await request('/api/auth/login',{username:'staff1',password:result.temporaryPassword,role:'Staff'});
   assert.equal(temporaryLogin.status,200);
   assert.equal((await temporaryLogin.json()).mustChangePassword,true);
-  const temporaryCookie=temporaryLogin.headers.get('set-cookie').split(';')[0];
+  const temporaryCookie=temporaryLogin.headers.getSetCookie().find(cookie=>cookie.startsWith('pwd.sid=')).split(';')[0];
   assert.equal((await request('/api/records',undefined,{method:'GET',headers:{Cookie:temporaryCookie}})).status,403);
   const change=await request('/api/auth/change-temporary-password',{password:'Final-safe-pass4!'},{headers:{Cookie:temporaryCookie}});
   assert.equal(change.status,200);

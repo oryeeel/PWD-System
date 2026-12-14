@@ -117,10 +117,8 @@ export function loadMessages() {
 
 function addDefaultMessageDrafts(messages) {
   const result=seedDefaultMessageDrafts(messages,localStorage.getItem(MESSAGE_DRAFT_TEMPLATES_KEY)==='1')
-  if(result.seeded){
-    localStorage.setItem(MESSAGES_KEY,JSON.stringify(result.messages))
-    localStorage.setItem(MESSAGE_DRAFT_TEMPLATES_KEY,'1')
-  }
+  if (result.seeded || result.updated) localStorage.setItem(MESSAGES_KEY,JSON.stringify(result.messages))
+  if (result.seeded) localStorage.setItem(MESSAGE_DRAFT_TEMPLATES_KEY,'1')
   return result.messages
 }
 

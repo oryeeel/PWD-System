@@ -72,6 +72,23 @@ test('shared contact numbers and repeated IDs never cause duplicate provider cal
   assert.deepEqual(result.data.results[0].recipientIds,['PWD-1','PWD-2']);
 });
 
+test('personalizes the SMS with record names and uses a general greeting for shared numbers',async()=>{
+  const fixture = setup({rows:[
+    {...record(1),firstName:'Ana',lastName:'Cruz'},
+    {...record(2),firstName:'Juan',middleName:'D.',lastName:'Reyes',suffix:'Jr.'},
+    {...record(3,'+63 900 000 0001'),firstName:'Maria'},
+  ]});
+  const result = await call(fixture.handler,{
+    ...body,recipientIds:['PWD-1','PWD-2','PWD-3'],
+    message:'Hello, {{recipientName}}!\n\nMaayong adlaw, {{recipientName}}!',
+  });
+  assert.equal(result.data.counts.submitted,2);
+  assert.deepEqual(fixture.calls.map(item=>item.message),[
+    'Hello!\n\nMaayong adlaw!',
+    'Hello, Juan D. Reyes Jr.!\n\nMaayong adlaw, Juan D. Reyes Jr.!',
+  ]);
+});
+
 test('invalid bodies, empty messages, missing recipients and oversized batches never send',async()=>{
   for (const submitted of [
     {},{...body,recipientIds:[]},{...body,recipientIds:'PWD-1'},

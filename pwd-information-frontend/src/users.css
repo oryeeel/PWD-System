@@ -26,3 +26,19 @@
 .users-page button:disabled{opacity:.55;cursor:not-allowed}
 .users-page :is(button,input,select):focus-visible{outline:2px solid #087f46;outline-offset:3px}
 @media(max-width:480px){.users-page .users-create-actions{width:100%}.users-page .users-create-actions button{flex:1}.users-page .modal-backdrop{padding:12px}.users-page .users-dialog{padding:18px;max-height:calc(100dvh - 24px)}.users-page .users-dialog .form-actions button{flex:1}}
+.users-page .users-account-backdrop { align-items: safe center; overflow-y: auto; }
+.users-page .users-account-dialog { width: min(660px, 100%); max-height: none; overflow: visible; padding: 14px 16px; }
+.users-page .users-account-dialog .modal-head { margin: 0 0 7px; padding-bottom: 6px; }
+.users-page .users-account-dialog > p { margin-bottom: 9px; font-size: 12px; }
+.users-page .users-account-dialog .stack { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px 12px; align-items: start; }
+.users-account-field { display: grid; gap: 3px; min-width: 0; }
+.users-page .users-account-dialog .stack > :is(.error,.users-guidance) { grid-column: 1/-1; margin: 0; }
+.users-page .users-account-dialog .stack label { gap: 4px; line-height: 1.35; }
+.users-page .users-account-dialog .stack small { margin: 0; line-height: 1.35; }
+.users-page .users-account-dialog .stack :is(input,select),.users-page .users-account-dialog .users-password-row button { min-height: 34px; padding: 4px 8px; }
+.users-page .users-account-dialog .users-password-row button { min-width: 52px; }
+.users-page .users-account-dialog .form-actions { margin: 10px 0 0; padding-top: 8px; gap: 8px; }
+.users-page .users-account-dialog .form-actions button { min-height: 34px; padding: 4px 10px; }
+@media(max-width:520px) {
+  .users-page .users-account-dialog .stack { grid-template-columns: minmax(0,1fr); }
+}

@@ -28,7 +28,7 @@ const disabilityIcons = {
 const disabilityPositions = [[1,2],[2,1],[4,1],[3,2],[5,2],[1,3],[3,3],[5,3],[2,4],[4,4]]
 const loginDisabilityTypes = disabilityTypes.filter(type => type !== 'Multiple Disabilities')
 
-export default function Login(){
+export default function Login({sessionNotice,onLoginStart,onAuthenticated} = {}){
   const nav = useNavigate()
   const location = useLocation()
   const [role,setRole]=useState('Admin')
@@ -43,7 +43,7 @@ export default function Login(){
   const [loginMfaError,setLoginMfaError]=useState('')
   const [loginMfaBusy,setLoginMfaBusy]=useState(false)
   const [loginMfaResendCooldown,setLoginMfaResendCooldown]=useState(0)
-  const notice=location.state?.message || ''
+  const notice=sessionNotice || location.state?.message || ''
 
   useEffect(()=>{
     if(!loginMfaResendCooldown)return
@@ -53,8 +53,9 @@ export default function Login(){
 
   async function finishLogin(user){
     setSession(user)
+    onAuthenticated?.()
     if(user.mustChangePassword){nav('/change-password',{replace:true});return}
-    await recordStaffEvent('Signed in')
+    void recordStaffEvent('Signed in')
     nav('/')
   }
 
@@ -107,9 +108,12 @@ export default function Login(){
     const loginUsername = normalizeUsername(username)
     if (!loginUsername) {setError('Invalid username, password, or role.');return}
     if (serverAuthEnabled) {
+      onLoginStart?.()
       setBusy(true);setError('')
+      const controller = new AbortController()
+      const timeout = setTimeout(() => controller.abort(),60000)
       try {
-        const response = await apiFetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:loginUsername,password,role})})
+        const response = await apiFetch('/api/auth/login',{signal:controller.signal,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:loginUsername,password,role})})
         const user = await response.json().catch(()=>({}))
         if (!response.ok) throw new Error(user.message || (response.status === 429 ? 'Too many sign-in attempts. Please wait before trying again.' : 'Could not sign in.'))
         if(user.mfaRequired){
@@ -118,7 +122,9 @@ export default function Login(){
           setPassword('');return
         }
         await finishLogin(user)
-      } catch(err) {setError(err.message)} finally {setBusy(false)}
+      } catch(err) {
+        setError(controller.signal.aborted ? 'Sign-in timed out. Please try again.' : err.message)
+      } finally {clearTimeout(timeout);setBusy(false)}
       return
     }
     const user = loadUsers().find(u => normalizeUsername(u.username)===loginUsername && u.password===password && u.role===role && u.status==='Active')

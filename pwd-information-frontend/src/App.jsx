@@ -32,47 +32,47 @@ function RoleDashboard(){
  return <Navigate to="/login" replace/>
 }
 export default function App(){
- const [checking,setChecking] = useState(serverAuthEnabled)
- const [sessionError,setSessionError] = useState('')
- const [attempt,retry] = useState(0)
+ const [authState,setAuthState] = useState(serverAuthEnabled ? 'checking' : 'ready')
+ const [sessionNotice,setSessionNotice] = useState('')
  useEffect(() => {
-   if (!serverAuthEnabled) return
+   if (authState !== 'checking') return
    const controller = new AbortController()
-   let timer
-   setSessionError('')
-   async function checkSession(failures = 0){
-     let message = 'Could not reach the server.'
+   const slow = setTimeout(() => setSessionNotice('The server is taking longer than usual. You can sign in below.'),4000)
+   const timeout = setTimeout(() => controller.abort(),60000)
+   let active = true
+   async function restoreSession(){
      try {
        const response = await apiFetch('/api/auth/me',{signal:controller.signal})
-       if (controller.signal.aborted) return
-       if (response.status === 401) clearSession()
-       else if (response.ok) {
-         const user = await response.json()
-         if (controller.signal.aborted) return
-         setSession(user)
-       } else {
-         if (response.status < 500) {
-           setSessionError('Could not verify your session.')
-           return
-         }
-         if (response.status === 503) message = 'The service is temporarily unavailable.'
-         throw new Error(message)
+       if (!active) return
+       if (response.status === 401) {
+         clearSession()
+         setSessionNotice('')
+         setAuthState('login')
+         return
        }
-       setChecking(false)
+       if (!response.ok) throw new Error()
+       const user = await response.json()
+       if (!active) return
+       setSession(user)
+       setAuthState('ready')
      } catch {
-       if (controller.signal.aborted) return
-       const seconds = Math.min(30, 3 * 2 ** failures)
-       setSessionError(message + ' Retrying in ' + seconds + ' seconds.')
-       timer = setTimeout(() => checkSession(failures + 1),seconds * 1000)
+       if (!active) return
+       setSessionNotice('Could not restore your session. Please sign in again.')
+       setAuthState('login')
      }
    }
-   checkSession()
-   return () => {clearTimeout(timer);controller.abort()}
- },[attempt])
- if (checking) return <main style={{padding:'2rem',textAlign:'center'}}>
-   <p role="status">{sessionError || 'Checking session...'}</p>
-   {sessionError && <button className="primary" onClick={() => retry(n => n + 1)}>Retry now</button>}
- </main>
+   restoreSession()
+   return () => {
+     active = false
+     clearTimeout(slow)
+     clearTimeout(timeout)
+     controller.abort()
+   }
+ },[authState])
+ // Keep the form mounted while the server checks its cookie, even on a 401.
+ if (authState !== 'ready') return <Login sessionNotice={sessionNotice}
+   onLoginStart={() => {setAuthState('login');setSessionNotice('')}}
+   onAuthenticated={() => setAuthState('ready')}/>
  return <Routes>
    <Route path="/login" element={<Login/>}/>
    <Route path="/change-password" element={<ChangeTemporaryPassword/>}/>

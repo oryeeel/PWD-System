@@ -8,15 +8,30 @@ import {getSession} from '../utils/storage'
 
 const colors = ['#2563eb','#f97316','#16a34a','#9333ea','#06b6d4','#e11d48','#eab308','#475569']
 
-function makeGradient(groups, total) {
+function makeGradient(groups, total, highlighted) {
   if (!total) return '#e9f1ec'
   let start = 0
-  return `conic-gradient(${groups.map(([,count],index) => {
+  return `conic-gradient(${groups.map(([type,count],index) => {
     const end = start + count / total * 100
-    const segment = `${colors[index % colors.length]} ${start}% ${end}%`
+    const color = colors[index % colors.length]
+    const segment = `${highlighted && type !== highlighted ? color + '38' : color} ${start}% ${end}%`
     start = end
     return segment
   }).join(',')})`
+}
+
+function typeAtPointer(event, groups, total) {
+  const {left,top,width,height} = event.currentTarget.getBoundingClientRect()
+  const x = event.clientX - left - width / 2
+  const y = event.clientY - top - height / 2
+  // Conic gradients start at twelve o'clock and advance clockwise.
+  const fraction = (Math.atan2(x,-y) / (2 * Math.PI) + 1) % 1
+  let end = 0
+  for (const [type,count] of groups) {
+    end += count
+    if (fraction * total < end) return type
+  }
+  return null
 }
 
 function recentRecords(records) {
@@ -92,6 +107,10 @@ export default function Dashboard() {
     counts[type] = (counts[type] || 0) + 1
     return counts
   }, {})).sort((a,b) => b[1] - a[1]), [records])
+  const [hoveredType,setHoveredType] = useState(null)
+  const [focusedType,setFocusedType] = useState(null)
+  const selected = byType.find(([type]) => type === (hoveredType ?? focusedType))
+  const percentage = count => Math.round(count / records.length * 100) + '%'
   const recent = useMemo(() => {
     const fallback = recentRecords(records).map(item => ({...item,key:`record-${item.record.pwdId}`}))
     if (!isAdmin || !staffActivity.logs) return fallback
@@ -127,10 +146,26 @@ export default function Dashboard() {
       <section className="panel distribution-panel">
         <div className="panel-head"><h3>PWDs by Disability Type</h3></div>
         <div className="distribution-body">
-          <div className="overview-donut" style={{background:makeGradient(byType,records.length)}}><div><strong>{records.length}</strong><small>Total PWDs</small></div></div>
+          <div className="overview-donut" style={{background:makeGradient(byType,records.length,selected?.[0])}}
+            onMouseMove={event => setHoveredType(event.target === event.currentTarget
+              ? typeAtPointer(event,byType,records.length) : null)}
+            onMouseLeave={() => setHoveredType(null)}>
+            <div>
+              <strong>{selected ? percentage(selected[1]) : records.length}</strong>
+              <small>{selected ? `${selected[1]} ${selected[1] === 1 ? 'record' : 'records'}` : 'Total PWDs'}</small>
+            </div>
+          </div>
           <div className="overview-breakdown">
             <div className="breakdown-header"><span>Disability Type</span><span>Count</span><span>Percent</span></div>
-            {byType.map(([type,count],index) => <div className="breakdown-row" key={type}><span><i style={{background:colors[index % colors.length]}}/>{type}</span><b>{count}</b><b>{Math.round(count / records.length * 100)}%</b></div>)}
+            {byType.map(([type,count],index) => (
+              <div className="breakdown-row" key={type} tabIndex={0}
+                data-highlighted={selected?.[0] === type}
+                onMouseEnter={() => setHoveredType(type)} onMouseLeave={() => setHoveredType(null)}
+                onFocus={() => setFocusedType(type)} onBlur={() => setFocusedType(null)}>
+                <span><i style={{background:colors[index % colors.length]}}/>{type}</span>
+                <b>{count}</b><b>{percentage(count)}</b>
+              </div>
+            ))}
             {!byType.length && <p className="empty">No records yet.</p>}
           </div>
         </div>

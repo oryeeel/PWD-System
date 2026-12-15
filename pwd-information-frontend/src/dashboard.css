@@ -47,3 +47,11 @@
   .sidebar-scrim{display:block;position:fixed;inset:56px 0 0;background:#0007;border:0;z-index:25}
   .main{grid-column:1}
 }
+
+.distribution-panel .breakdown-row[data-highlighted="true"] {
+  background: #dcfce7;
+  color: #075b2b;
+  border-radius: 4px;
+}
+.distribution-panel .breakdown-row[data-highlighted="true"] b { color: #075b2b; }
+.distribution-panel .breakdown-row:focus-visible { outline: 2px solid #087c31; }

@@ -226,8 +226,13 @@
 }
 .app-shell button.clear-filters-button:disabled { cursor: default; }
 
-@media screen and (min-width: 1050px) and (min-height: 540px) {
-  .app-shell .content:has(> .records-list) {
+@media screen and (min-width: 900px) and (min-height: 540px) {
+  .app-shell:has(.content > :is(.records-list,.reports-summary-page)) {
+    height: 100dvh;
+    min-height: 0;
+    overflow: clip;
+  }
+  .app-shell .content:has(> :is(.records-list,.reports-summary-page)) {
     height: calc(100dvh - 56px);
     padding: 10px 18px;
   }
@@ -246,6 +251,7 @@
   .app-shell .records-list :is(.records-search-input,.records-filters select,.records-clear) { height: 33px; }
   .records-list .records-panel > .records-table-scroll {
     --record-row-height: 44px;
+    overflow: clip;
     flex: 1;
     min-height: 0;
   }
@@ -267,4 +273,32 @@
   .records-list .records-table td.records-name-cell { white-space: normal; }
   .records-list .records-footer { padding: 8px 0 0; }
   .app-shell .records-list .records-pagination button { padding: 5px 8px; }
+  .records-list .records-table-balanced { min-width: 0; }
+
+  .reports-summary-page, .reports-summary-page .reports-panel {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .reports-summary-page { height: 100%; }
+  .reports-summary-page .reports-panel,
+  .reports-summary-page .reports-labeled-chart {
+    flex: 1;
+    min-height: 0;
+  }
+  .reports-summary-page .reports-labeled-chart .column-chart-scroll {
+    align-self: stretch;
+    min-height: 0;
+    overflow: clip;
+    padding-block-start: 10px;
+  }
+  /* Keep the axis and bars in the same flexible row above the labels. */
+  .reports-summary-page .column-chart {
+    height: 100%;
+    grid-template-rows: minmax(0,1fr) auto auto;
+    row-gap: 0;
+  }
+  .reports-summary-page .chart-content { display: contents; }
+  .reports-summary-page .reports-labeled-chart :is(.chart-axis,.chart-plot) { height: auto; }
+  .reports-summary-page :is(.chart-labels,.chart-x-title) { grid-column: 2; }
 }

@@ -32,3 +32,9 @@
 
 .staff-stat{color:inherit;text-decoration:none}
 .staff-stat:hover,.staff-stat:focus-visible{outline:2px solid #06723b;outline-offset:2px}
+
+.staff-age-figure .staff-age-column strong { pointer-events: auto; }
+.staff-age-figure :is(.staff-age-bar, .staff-age-labels i) { background: #dce1df; }
+.staff-age-figure [data-highlighted="true"] :is(.staff-age-bar, i) { background: #159647; }
+.staff-age-figure .staff-age-labels span[data-highlighted="true"] { color: #087c31; }
+.staff-age-figure .staff-age-column[data-highlighted="true"] strong { background: #075b2b; }

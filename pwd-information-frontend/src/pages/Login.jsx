@@ -3,7 +3,7 @@ import React, {useEffect,useState} from 'react'
 import { useLocation,useNavigate } from 'react-router-dom'
 import { Eye, EyeOff, EarOff, Brain, HeartPulse, HeartHandshake, Speech, BrainCircuit, Ribbon, Dna, Accessibility } from 'lucide-react'
 import { loadUsers, setSession } from '../utils/storage'
-import { disabilityTypes } from '../utils/disabilities'
+import { disabilityTypes, disabilityLaw } from '../utils/disabilities'
 import { normalizeUsername } from '../utils/accountIdentity'
 
 function WheelchairIcon(props){
@@ -139,7 +139,19 @@ export default function Login(){
           <ul>{loginDisabilityTypes.map((type,index) => {
             const Icon = disabilityIcons[type] || Accessibility
             const [column, row] = disabilityPositions[index] || [1 + (index % 3) * 2,1 + Math.floor(index / 3)]
-            return <li key={type} style={{gridColumn:`${column} / span 2`,gridRow:row}}><span className="disability-symbol-tile" tabIndex={0} role="img" aria-label={type}><svg className="disability-hexagon" viewBox="0 0 86.6 100" aria-hidden="true"><polygon points="43.3,2 84.6,26 84.6,74 43.3,98 2,74 2,26"/></svg><Icon className="disability-glyph" strokeWidth={1.8} aria-hidden="true"/></span><span className="disability-symbol-caption" aria-hidden="true">{type}</span></li>
+            const name = type.replace(/ \(RA\d+\)$/, '')
+            const law = disabilityLaw(type)
+            return <li key={type} style={{gridColumn:`${column} / span 2`,gridRow:row}}>
+              <span className="disability-symbol-tile" tabIndex={0} role="img" aria-label={`${name}. Related law. ${law}`}>
+                <svg className="disability-hexagon" viewBox="0 0 86.6 100" aria-hidden="true">
+                  <polygon points="43.3,2 84.6,26 84.6,74 43.3,98 2,74 2,26"/>
+                </svg>
+                <Icon className="disability-glyph" strokeWidth={1.8} aria-hidden="true"/>
+              </span>
+              <span className="disability-symbol-caption" aria-hidden="true">
+                <strong>{name}</strong>{law}
+              </span>
+            </li>
           })}</ul>
         </section>
       </section>

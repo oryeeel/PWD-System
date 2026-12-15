@@ -1,3 +1,4 @@
+import {disabilityOptionLabel} from '../utils/disabilities'
 import {barangays,normalizeBarangay} from '../utils/barangays'
 import React, {useEffect, useMemo, useRef, useState} from 'react'
 import {Archive, Search, RotateCcw, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, UserRound, X, Upload} from 'lucide-react'
@@ -136,7 +137,7 @@ export default function Records() {
       <div className="records-filters">
         <label>Age<select value={age} onChange={event => setAge(event.target.value)}><option value="">All ages</option>{ageOptions.map(([value,label]) => <option value={value} key={value}>{label}</option>)}</select></label>
         <label>Barangay<select value={barangay} onChange={event => setBarangay(event.target.value)}><option value="">All barangays</option>{barangays.map(value => <option key={value}>{value}</option>)}</select></label>
-        <label>Disability Type<select value={type} onChange={event => setType(event.target.value)}><option value="">All disability types</option>{types.map(value => <option key={value}>{value}</option>)}</select></label>
+        <label>Disability Type<select value={type} onChange={event => setType(event.target.value)}><option value="">All disability types</option>{types.map(value => <option key={value} value={value}>{disabilityOptionLabel(value)}</option>)}</select></label>
         <label>Gender<select value={gender} onChange={event => updateFilters({gender:event.target.value})}><option value="">All genders</option><option value="Male">Male</option><option value="Female">Female</option></select></label>
         <label>Status<select value={status} onChange={event => updateFilters({status:event.target.value})}><option value="">All statuses</option><option value="Active">Active</option><option value="Inactive">Inactive</option></select></label>
         <button type="button" className="records-clear clear-filters-button" data-active={hasFilters} disabled={!hasFilters} onClick={clearFilters}><RotateCcw size={15}/> Clear Filters</button>

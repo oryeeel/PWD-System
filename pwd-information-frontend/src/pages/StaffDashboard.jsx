@@ -8,7 +8,6 @@ import {countAgeGroups} from '../utils/ageGroups'
 import {normalizeBarangay} from '../utils/barangays'
 import '../staff-dashboard.css'
 
-const ageColors = ['#2563eb','#f97316','#16a34a','#9333ea','#e11d48','#64748b']
 const chartGroups = {age:'Age Group',barangay:'Barangay',disabilityType:'Disability Type',gender:'Gender'}
 const monthKey = date => String(date || '').slice(0,7)
 const asDate = date => new Date(date).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})
@@ -36,6 +35,11 @@ export default function StaffDashboard() {
   const downloadDialog = useRef(null)
   const {records,error} = useRecords()
   const [chartGroup,setChartGroup] = useState('age')
+  const [highlightedLabel,setHighlightedLabel] = useState(null)
+  const highlightOnHover = label => ({
+    onMouseEnter: () => setHighlightedLabel(label),
+    onMouseLeave: () => setHighlightedLabel(null),
+  })
   const thisMonth = new Date().toISOString().slice(0,7)
   const male = records.filter(record => record.gender === 'Male').length
   const female = records.filter(record => record.gender === 'Female').length
@@ -85,9 +89,19 @@ export default function StaffDashboard() {
             <div className="staff-age-axis">{ageTicks.map(tick => <span key={tick} style={{top:`${(ageChartMax - tick) / ageChartMax * 100}%`}}>{tick}</span>)}</div>
             <div className="staff-age-plot">
               <div className="staff-age-lines">{ageTicks.map(tick => <i key={tick} style={{top:`${(ageChartMax - tick) / ageChartMax * 100}%`}}/>)}</div>
-              <div className="staff-age-bars">{ageData.map((item,index) => <div className="staff-age-column" key={item.label} style={{'--age-height':`${item.count / ageChartMax * 100}%`}}><strong>{item.count}</strong><div className="staff-age-bar" style={{background:ageColors[index % ageColors.length]}}/></div>)}</div>
+              <div className="staff-age-bars">{ageData.map(({label,count}) => (
+                <div className="staff-age-column" key={label} data-highlighted={highlightedLabel === label}
+                  style={{'--age-height':`${count / ageChartMax * 100}%`}}>
+                  <strong {...highlightOnHover(label)}>{count}</strong>
+                  <div className="staff-age-bar" {...highlightOnHover(label)}/>
+                </div>
+              ))}</div>
             </div>
-            <div className="staff-age-labels">{ageData.map((item,index) => <span key={item.label}><i style={{background:ageColors[index % ageColors.length]}}/>{item.label}</span>)}</div>
+            <div className="staff-age-labels">{ageData.map(({label}) => (
+              <span key={label} data-highlighted={highlightedLabel === label} {...highlightOnHover(label)}>
+                <i/>{label}
+              </span>
+            ))}</div>
           </div>
           <div className="staff-age-x-title">{chartGroup === 'age' ? 'Age Group (years)' : chartGroups[chartGroup]}</div>
         </div></div>

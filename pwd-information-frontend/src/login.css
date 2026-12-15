@@ -50,6 +50,26 @@
 
 .login-page .login-disabilities { margin-top: 28px; }
 .login-page .disability-symbol-tile { color: #fff; }
+.login-page .disability-symbol-caption {
+  max-width: min(220px, 60vw);
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 12px;
+  line-height: 1.45;
+  box-shadow: 0 6px 20px #06241940;
+}
+.disability-symbol-caption strong {
+  display: block;
+  margin-bottom: 3px;
+  color: #076638;
+  font-size: 14px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .login-page .disability-glyph { transition: transform 180ms ease-out; }
+  .disability-symbol-tile:is(:hover, :focus-visible) .disability-glyph {
+    transform: translateY(-12%) scale(1.15);
+  }
+}
 .login-page .disability-hexagon { fill: #ffffff14; stroke: #ffffff60; }
 .login-page .disability-symbol-tile:hover .disability-hexagon,
 .login-page .disability-symbol-tile:focus-visible .disability-hexagon { fill: #ffffff30; stroke: #fff; }

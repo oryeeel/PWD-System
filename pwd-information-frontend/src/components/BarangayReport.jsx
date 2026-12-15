@@ -1,3 +1,4 @@
+import {disabilityOptionLabel} from '../utils/disabilities'
 import React, {useMemo,useRef,useState} from 'react'
 import {useRecords} from '../utils/recordsApi'
 import {columns,recordCells,groupBarangayRecords,exportBarangayExcel,exportBarangayPdf} from '../utils/barangayReport'
@@ -61,7 +62,7 @@ export default function BarangayReport({reportTypeControl,dateRange}) {
     <div className="reports-category-filters">
       <label>Age Group<select value={age} onChange={event=>setAge(event.target.value)}><option value="">All age groups</option>{ageOptions.map(label=><option key={label} value={label}>{label}</option>)}<option value="Unspecified">Unspecified</option></select></label>
       <label>Barangay<select value={barangay} onChange={event=>setBarangay(event.target.value)}><option value="">All barangays</option>{barangays.map(name=><option key={name} value={name}>{name}</option>)}</select></label>
-      <label>Disability Type<select value={disability} onChange={event => setDisability(event.target.value)}><option value="">All disability types</option>{types.map(type => <option key={type}>{type}</option>)}</select></label>
+      <label>Disability Type<select value={disability} onChange={event => setDisability(event.target.value)}><option value="">All disability types</option>{types.map(type => <option key={type} value={type}>{disabilityOptionLabel(type)}</option>)}</select></label>
       <label>Gender<select value={gender} onChange={event=>setGender(event.target.value)}><option value="">All genders</option><option>Male</option><option>Female</option></select></label>
       <label>Status<select value={status} onChange={event=>setStatus(event.target.value)}><option value="">All statuses</option><option>Active</option><option>Inactive</option></select></label>
       <button type="button" className="clear-filters-button" data-active={Boolean(age || barangay || disability || gender || status)} disabled={!age && !barangay && !disability && !gender && !status} onClick={()=>{setAge('');setBarangay('');setDisability('');setGender('');setStatus('')}}>Clear Filters</button>

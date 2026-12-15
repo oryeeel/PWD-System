@@ -16,6 +16,7 @@ function render(page,path) {
   const {code} = transformSync(source,{loader:'jsx',format:'cjs'})
   const mod = {}
   const mocks = {
+    '../utils/disabilities':require('../src/utils/disabilities.js'),
     '../utils/recordsApi':{useRecords:()=>({records})},
     '../utils/storage':{getSession:()=>({role:'Admin'})},
     '../utils/apiFetch':{}, '../components/ArchivedRecords':{},

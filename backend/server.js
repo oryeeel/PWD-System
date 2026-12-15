@@ -1,13 +1,9 @@
 const express = require("express");
 const mongoose = require("mongoose");
 const cors = require("cors");
-const dns = require("node:dns");
 const {authenticatedCorsOptions} = require('./requestOrigin');
 
 require("dotenv").config({ quiet: true });
-
-// Keep the Atlas development workaround out of local office deployments.
-if (process.env.MONGODB_URI?.startsWith('mongodb+srv://')) dns.setServers(["8.8.8.8", "8.8.4.4"]);
 
 const PwdRecord = require("./models/PwdRecord");
 const {normalizePwdId} = require('./recordIds');
@@ -79,16 +75,20 @@ app.use('/api/records/:pwdId/document-photos',require('./routes/documentPhotos')
 // CONNECT TO MONGODB
 // ============================================
 async function connectDatabase() {
-  if (process.env.VERCEL || serverAuth) return mongoose.connect(process.env.MONGODB_URI);
+  if (process.env.VERCEL) return mongoose.connect(process.env.MONGODB_URI);
   if (!process.env.MONGODB_URI) throw new Error('MONGODB_URI is missing.');
 
   for (;;) {
     try {
       return await mongoose.connect(process.env.MONGODB_URI);
     } catch (error) {
-      if (!['MongooseServerSelectionError','MongoServerSelectionError','MongoNetworkError'].includes(error.name)) throw error;
-      console.error('MongoDB is unreachable. Retrying in 30 seconds.');
-      await require('node:timers/promises').setTimeout(30000,undefined,{ref:false});
+      const networkFailure = ['MongooseServerSelectionError','MongoServerSelectionError','MongoNetworkError'].includes(error.name);
+      const dnsFailure = ['querySrv','queryTxt','getaddrinfo'].includes(error.syscall)
+        && ['ETIMEOUT','ETIMEDOUT','EAI_AGAIN','ESERVFAIL','ECONNREFUSED','ECONNRESET'].includes(error.code);
+      if (!networkFailure && !dnsFailure) throw error;
+      console.error('MongoDB is unreachable. Retrying in 30 seconds.', dnsFailure ? error.code : error.name);
+      // Production waits for database initialization before opening its HTTP port.
+      await require('node:timers/promises').setTimeout(30000,undefined,{ref:serverAuth});
     }
   }
 }

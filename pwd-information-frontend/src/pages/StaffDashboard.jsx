@@ -28,8 +28,8 @@ function downloadPwdList(records) {
   setTimeout(() => URL.revokeObjectURL(url),30000)
 }
 
-function StaffStat({icon,label,value,detail}) {
-  return <div className="staff-stat"><span className="staff-stat-icon">{icon}</span><div><small>{label}</small><strong>{value.toLocaleString()}</strong><span>{detail}</span></div></div>
+function StaffStat({to,icon,label,value,detail}) {
+  return <Link to={to} className="staff-stat"><span className="staff-stat-icon">{icon}</span><div><small>{label}</small><strong>{value.toLocaleString()}</strong><span>{detail}</span></div></Link>
 }
 
 export default function StaffDashboard() {
@@ -68,11 +68,11 @@ export default function StaffDashboard() {
     <header className="staff-welcome"><h1>Good {new Date().getHours() < 12 ? 'Morning' : new Date().getHours() < 18 ? 'Afternoon' : 'Evening'}, {userDisplayName(getSession())}!</h1><p>Here&apos;s your system overview.</p></header>
     {error && <div className="empty">Could not load records: {error}</div>}
     <div className="staff-stats">
-      <StaffStat icon={<Users size={30}/>} label="TOTAL PWDS" value={records.length} detail="All records"/>
-      <StaffStat icon={<Accessibility size={30}/>} label="ACTIVE CASES" value={active} detail={percent(active)}/>
-      <StaffStat icon={<UserRound size={29}/>} label="MALE" value={male} detail={percent(male)}/>
-      <StaffStat icon={<UserRound size={29}/>} label="FEMALE" value={female} detail={percent(female)}/>
-      <StaffStat icon={<FilePlus2 size={29}/>} label="RECORDS ADDED THIS MONTH" value={addedThisMonth} detail={new Date().toLocaleDateString(undefined,{month:'long',year:'numeric'})}/>
+      <StaffStat to="/records" icon={<Users size={30}/>} label="TOTAL PWDS" value={records.length} detail="All records"/>
+      <StaffStat to="/records?status=Active" icon={<Accessibility size={30}/>} label="ACTIVE CASES" value={active} detail={percent(active)}/>
+      <StaffStat to="/records?gender=Male" icon={<UserRound size={29}/>} label="MALE" value={male} detail={percent(male)}/>
+      <StaffStat to="/records?gender=Female" icon={<UserRound size={29}/>} label="FEMALE" value={female} detail={percent(female)}/>
+      <StaffStat to={`/records?addedMonth=${thisMonth}`} icon={<FilePlus2 size={29}/>} label="RECORDS ADDED THIS MONTH" value={addedThisMonth} detail={new Date().toLocaleDateString(undefined,{month:'long',year:'numeric'})}/>
     </div>
     <div className="staff-grid">
       <section className="staff-panel staff-updates"><h2>Posted Updates</h2><p>Latest record activity.</p><div className="staff-update-grid">{updates.map(({record,kind,at}) => <Link to={`/records/${encodeURIComponent(record.pwdId)}`} className="staff-update" key={`${record.pwdId}-${kind}`}><span><FilePlus2 size={21}/></span><div><strong>{kind}</strong><small>{record.firstName} {record.lastName} · {record.pwdId}</small><p>{asDate(at)}</p><em>{kind.includes('updated') ? 'Update' : 'Record'}</em></div></Link>)}{!updates.length && <div className="staff-empty">No record updates yet.</div>}</div></section>

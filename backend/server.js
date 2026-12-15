@@ -48,14 +48,24 @@ app.use(cors(process.env.NODE_ENV === 'production' || process.env.SERVER_AUTH ==
 app.use(express.json({limit: '2mb'}));
 const serverAuth = process.env.NODE_ENV === 'production' || process.env.SERVER_AUTH === 'true';
 let databaseInitialized = false;
+const isReady = () => databaseInitialized && mongoose.connection.readyState === 1;
+app.get('/healthz', (req,res) => {
+  res.set('Cache-Control','no-store').sendStatus(isReady() ? 200 : 503);
+});
 app.use('/api', (req,res,next) => {
-  if (req.path === '/test' || (databaseInitialized && mongoose.connection.readyState === 1)) return next();
-  res.status(503).json({message:'Database unavailable. Please try again later.'});
+  if (isReady() || (!serverAuth && req.path === '/test')) return next();
+  res.set({'Cache-Control':'no-store','Retry-After':'5'}).status(503).json({message:'Database unavailable. Please try again later.'});
 });
 const writeActivityLog = serverAuth
   ? (entry,session) => appendAuditEntry(ActivityLog,AuditChainState,process.env.AUDIT_LOG_HMAC_KEY,entry,session)
   : entry => ActivityLog.create(entry);
-if (serverAuth) require('./auth').installAuth(app,process.env,{ActivityLog,writeActivityLog});
+if (serverAuth) {
+  // Reuse the retried connection instead of starting a second Atlas connection at boot.
+  const clientPromise = new Promise(resolve => {
+    mongoose.connection.once('connected', () => resolve(mongoose.connection.getClient()));
+  });
+  require('./auth').installAuth(app,process.env,{ActivityLog,writeActivityLog,clientPromise});
+}
 app.use(createActivityMiddleware(ActivityLog,console,writeActivityLog));
 app.get('/api/activity-logs', createActivityListHandler(ActivityLog, PwdRecord, mongoose.models && mongoose.models.User));
 app.get('/api/activity-logs/integrity',createActivityIntegrityHandler(
@@ -87,7 +97,6 @@ async function connectDatabase() {
         && ['ETIMEOUT','ETIMEDOUT','EAI_AGAIN','ESERVFAIL','ECONNREFUSED','ECONNRESET'].includes(error.code);
       if (!networkFailure && !dnsFailure) throw error;
       console.error('MongoDB is unreachable. Retrying in 30 seconds.', dnsFailure ? error.code : error.name);
-      // Production waits for database initialization before opening its HTTP port.
       await require('node:timers/promises').setTimeout(30000,undefined,{ref:serverAuth});
     }
   }
@@ -371,9 +380,14 @@ app.put(
 // ============================================
 const PORT = process.env.PORT || 8081;
 
-if (!process.env.VERCEL) (serverAuth ? databaseReady : Promise.resolve()).then(() => app.listen(PORT, process.env.BIND_HOST || undefined, () => {
-  console.log(`🚀 Server running on http://localhost:${PORT}`);
-})).catch(() => {});
+if (!process.env.VERCEL) {
+  // Answer readiness checks while the API gate keeps protected routes closed.
+  app.listen(PORT, process.env.BIND_HOST || undefined, () => {
+    console.log(`🚀 Server running on http://localhost:${PORT}`);
+  });
+  // Fatal initialization errors must not leave a permanently unavailable process.
+  databaseReady.catch(() => process.exit(1));
+}
 
 async function recycleRecord(req, res) {
   try {

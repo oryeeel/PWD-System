@@ -81,7 +81,10 @@ function installAuth(app,env=process.env,dependencies={}) {
   });
   app.use(session({
     name:'pwd.sid',secret:env.SESSION_SECRET,resave:false,saveUninitialized:false,
-    store:dependencies.store || MongoStore.create({mongoUrl:env.MONGODB_URI,collectionName:'sessions'}),
+    store:dependencies.store || MongoStore.create({
+      ...(dependencies.clientPromise ? {clientPromise:dependencies.clientPromise} : {mongoUrl:env.MONGODB_URI}),
+      collectionName:'sessions',
+    }),
     rolling:true,
     cookie:{httpOnly:true,secure:env.NODE_ENV === 'production',sameSite,maxAge:IDLE_SESSION_TIMEOUT_MS},
   }));
